@@ -1,0 +1,6 @@
+res://scenes/player/Player.tscn
+res://scripts/player/Player.gd
+res://scripts/autoload/GameState.gd
+res://scripts/entities/LevelExit.gd
+res://scripts/levels/Level1_DeepCave.gd
+res://scripts/ui/HUD.gd

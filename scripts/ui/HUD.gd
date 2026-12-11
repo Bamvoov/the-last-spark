@@ -1,0 +1,97 @@
+extends CanvasLayer
+
+@onready var hp_label: Label = $MarginContainer/TopRow/LeftBox/HPLabel
+@onready var energy_bar: ProgressBar = $MarginContainer/TopRow/LeftBox/EnergyBar
+@onready var shard_label: Label = $MarginContainer/TopRow/LeftBox/ShardLabel
+@onready var level_label: Label = $MarginContainer/TopRow/RightBox/LevelLabel
+@onready var msg_label: Label = $MessageLabel
+@onready var boss_box: VBoxContainer = $BossBox
+@onready var boss_name_label: Label = $BossBox/BossName
+@onready var boss_bar: ProgressBar = $BossBox/BossBar
+@onready var pause_panel: PanelContainer = $PausePanel
+
+var _msg_timer: float = 0.0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	pause_panel.visible = false
+	boss_box.visible = false
+	msg_label.modulate.a = 0.0
+
+	GameState.stats_changed.connect(_refresh)
+	GameState.shard_collected.connect(_on_shard_collected)
+	GameState.boss_started.connect(_on_boss_started)
+	GameState.boss_hp_changed.connect(_on_boss_hp_changed)
+	GameState.boss_defeated.connect(_on_boss_defeated)
+	GameState.message_shown.connect(_on_message)
+
+	$PausePanel/VBox/ResumeBtn.pressed.connect(_toggle_pause)
+	$PausePanel/VBox/RestartBtn.pressed.connect(func():
+		get_tree().paused = false
+		GameState.restart_current_level()
+	)
+	$PausePanel/VBox/MenuBtn.pressed.connect(func():
+		get_tree().paused = false
+		get_tree().change_scene_to_file("res://scenes/ui/MainMenu.tscn")
+	)
+
+	_refresh()
+
+
+func _process(delta: float) -> void:
+	if Input.is_action_just_pressed("pause"):
+		_toggle_pause()
+
+	if _msg_timer > 0.0:
+		_msg_timer -= delta
+		if _msg_timer < 0.6:
+			msg_label.modulate.a = maxf(0.0, _msg_timer / 0.6)
+
+
+func _toggle_pause() -> void:
+	var paused := not get_tree().paused
+	get_tree().paused = paused
+	pause_panel.visible = paused
+
+
+func _refresh() -> void:
+	var is_intro := GameState.current_level_index == 0
+	energy_bar.visible = not is_intro
+	shard_label.visible = not is_intro
+	$MarginContainer/TopRow/RightBox/ControlsHint.text = (
+		"A/D Move | W/Space Jump | R Retry"
+		if is_intro
+		else "A/D Move | W/Space Jump x2 | Shift Dash | J Slash | L Bolt | R Retry"
+	)
+	hp_label.text = "SPARK HP: %d / %d" % [GameState.hp, GameState.max_hp]
+	energy_bar.max_value = GameState.max_energy
+	energy_bar.value = GameState.energy
+	shard_label.text = "SHARDS: %d / %d   (TOTAL: %d / 6)" % [GameState.level_shards, GameState.SHARDS_PER_LEVEL, GameState.total_shards]
+	level_label.text = GameState.LEVEL_NAMES[GameState.current_level_index]
+
+
+func _on_shard_collected(_lvl: int, _req: int, _tot: int) -> void:
+	_refresh()
+
+
+func _on_boss_started(bname: String, max_hp: int) -> void:
+	boss_name_label.text = bname
+	boss_bar.max_value = max_hp
+	boss_bar.value = max_hp
+	boss_box.visible = true
+
+
+func _on_boss_hp_changed(hp: int, max_hp: int) -> void:
+	boss_bar.max_value = max_hp
+	boss_bar.value = hp
+
+
+func _on_boss_defeated() -> void:
+	boss_box.visible = false
+
+
+func _on_message(text: String) -> void:
+	msg_label.text = text
+	msg_label.modulate.a = 1.0
+	_msg_timer = 3.0
