@@ -57,6 +57,7 @@ func _toggle_pause() -> void:
 
 func _refresh() -> void:
 	var is_intro := GameState.current_level_index == 0
+	$MarginContainer.visible = not is_intro
 	energy_bar.visible = not is_intro
 	shard_label.visible = not is_intro
 	$MarginContainer/TopRow/RightBox/ControlsHint.text = (

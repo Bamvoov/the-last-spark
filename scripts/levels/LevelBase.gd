@@ -34,7 +34,8 @@ func _ready() -> void:
 	if player:
 		player.set_camera_limits(0, -120, level_width, level_height)
 
-	GameState.show_message(GameState.LEVEL_NAMES[level_index])
+	if level_index != 0:
+		GameState.show_message(GameState.LEVEL_NAMES[level_index])
 
 
 func _setup_lighting() -> void:
@@ -77,7 +78,7 @@ func spawn_player(pos: Vector2) -> void:
 	add_child(player)
 
 
-func add_solid_block(x: float, y: float, w: float, h: float, top_tex: Texture2D, fill_tex: Texture2D, tint: Color = Color.WHITE) -> void:
+func add_solid_block(x: float, y: float, w: float, h: float, top_tex: Texture2D, fill_tex: Texture2D, tint: Color = Color.WHITE) -> StaticBody2D:
 	var body := StaticBody2D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
@@ -108,6 +109,8 @@ func add_solid_block(x: float, y: float, w: float, h: float, top_tex: Texture2D,
 		top_rect.size = Vector2(w, minf(32.0, h))
 		top_rect.modulate = tint
 		body.add_child(top_rect)
+
+	return body
 
 
 func add_one_way_platform(x: float, y: float, w: float, tex: Texture2D, tint: Color = Color.WHITE) -> void:

@@ -24,6 +24,13 @@ const TEX_IDLE_1 := preload("res://assets/sprites/player/idle_1.png")
 const TEX_IDLE_2 := preload("res://assets/sprites/player/idle_2.png")
 const TEX_MOVE_0 := preload("res://assets/sprites/player/move_0.png")
 const TEX_DASH_0 := preload("res://assets/sprites/player/dash_0.png")
+const CAVE_BLOB_ATLAS := preload("res://assets/sprites/player/cave_blob.png")
+const CAVE_CRAWL_SPEED := SPEED * 0.25
+const CAVE_BLOB_FRAME_SIZE := 24
+const CAVE_BLOB_FOOT_OFFSET := 9.0
+const CAVE_FALL_GRAVITY := 625.0
+const CAVE_IMPACT_SPEED := 50.0
+const CAVE_RECOVERY_TIME := 0.16
 
 @onready var visuals: Node2D = $Visuals
 @onready var anim_sprite: AnimatedSprite2D = $Visuals/AnimatedSprite2D
@@ -32,8 +39,16 @@ const TEX_DASH_0 := preload("res://assets/sprites/player/dash_0.png")
 @onready var camera: Camera2D = $Camera2D
 
 var blob_only_mode: bool = false
-var intro_falling: bool = false
-var _blob_sprite: Sprite2D
+var _cave_descent_active: bool = false
+var _cave_sprite: AnimatedSprite2D
+var _cave_floor: StaticBody2D
+var _cave_hit_rock := false
+var _cave_spin := 0.0
+var _cave_squash := 0.0
+var _cave_settle_left := 0.0
+var _cave_collecting := false
+var _cave_flash := 0.0
+var _cave_glow: Sprite2D
 
 var facing: int = 1
 var air_jumps_left: int = 1
@@ -57,12 +72,6 @@ var _pulse_t: float = 0.0
 func _ready() -> void:
 	add_to_group("player")
 	_setup_animations()
-	_blob_sprite = Sprite2D.new()
-	_blob_sprite.texture = VFXUtil.make_radial_texture(48, Color(1.0, 0.98, 0.85, 1.0), Color(1.0, 0.72, 0.2, 0.0))
-	_blob_sprite.scale = Vector2(0.7, 0.7)
-	_blob_sprite.visible = blob_only_mode
-	visuals.add_child(_blob_sprite)
-	anim_sprite.visible = not blob_only_mode
 	point_light.texture = VFXUtil.make_radial_texture(256, Color(1.0, 0.9, 0.65, 1.0), Color(1.0, 0.55, 0.1, 0.0))
 
 
@@ -88,6 +97,188 @@ func _setup_animations() -> void:
 
 	anim_sprite.sprite_frames = sf
 	anim_sprite.play("idle")
+
+
+func begin_cave_descent(dungeon_floor: StaticBody2D) -> void:
+	blob_only_mode = true
+	_cave_descent_active = true
+	_cave_floor = dungeon_floor
+	velocity = Vector2(24.0, 0.0)
+	_cave_spin = 3.2
+	air_jumps_left = 0
+	anim_sprite.hide()
+	trail_particles.emitting = true
+	trail_particles.amount = 5
+	trail_particles.lifetime = 0.48
+	trail_particles.scale_amount_min = 0.6
+	trail_particles.scale_amount_max = 1.15
+	trail_particles.color.a = 0.33
+	point_light.hide()
+
+	var glow := Sprite2D.new()
+	glow.texture = VFXUtil.make_radial_texture(50, Color(1.0, 0.79, 0.29, 0.55), Color(1.0, 0.65, 0.16, 0.0))
+	var unshaded := CanvasItemMaterial.new()
+	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	glow.material = unshaded
+	visuals.add_child(glow)
+	_cave_glow = glow
+	trail_particles.material = unshaded
+
+	var frames := SpriteFrames.new()
+	_add_cave_animation(frames, &"fall", 0, [0, 1, 2, 3], 10.0)
+	_add_cave_animation(frames, &"squash", 1, [0, 1], 15.0, false)
+	_add_cave_animation(frames, &"idle", 1, [1, 2, 1, 3], 4.0)
+	_add_cave_animation(frames, &"slide", 2, [0, 1, 2, 3], 9.0)
+	_add_cave_animation(frames, &"crawl", 2, [3, 2, 1, 2], 7.0)
+	_cave_sprite = AnimatedSprite2D.new()
+	_cave_sprite.name = "CaveBlob"
+	_cave_sprite.sprite_frames = frames
+	_cave_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_cave_sprite.material = unshaded
+	_cave_sprite.rotation_degrees = -18.0
+	visuals.add_child(_cave_sprite)
+	play_cave_pose(&"fall")
+
+
+func _add_cave_animation(frames: SpriteFrames, pose: StringName, row: int, columns: Array[int], fps: float, loop := true) -> void:
+	frames.add_animation(pose)
+	frames.set_animation_speed(pose, fps)
+	frames.set_animation_loop(pose, loop)
+	for column in columns:
+		var frame := AtlasTexture.new()
+		frame.atlas = CAVE_BLOB_ATLAS
+		frame.region = Rect2(column * CAVE_BLOB_FRAME_SIZE, row * CAVE_BLOB_FRAME_SIZE, CAVE_BLOB_FRAME_SIZE, CAVE_BLOB_FRAME_SIZE)
+		frames.add_frame(pose, frame)
+
+
+func play_cave_pose(pose: StringName) -> void:
+	if _cave_sprite.animation != pose:
+		_cave_sprite.play(pose)
+
+
+func _set_cave_compression(amount: float) -> void:
+	_cave_sprite.scale = Vector2(1.0 + amount * 0.5, 1.0 - amount)
+	_cave_sprite.position.y = CAVE_BLOB_FOOT_OFFSET * amount
+
+
+func _play_cave_impact(on_dungeon_floor: bool) -> void:
+	SoundFX.play_hit()
+
+	var flecks := CPUParticles2D.new()
+	flecks.name = "CaveImpactFlecks"
+	flecks.emitting = false
+	flecks.one_shot = true
+	flecks.explosiveness = 1.0
+	flecks.amount = 2 if on_dungeon_floor else 3
+	flecks.lifetime = 0.24
+	flecks.direction = Vector2.UP if on_dungeon_floor else Vector2(0.55, -1.0).normalized()
+	flecks.spread = 46.0
+	flecks.initial_velocity_min = 27.0
+	flecks.initial_velocity_max = 47.0
+	flecks.gravity = Vector2(0.0, 175.0)
+	flecks.scale_amount_min = 1.0
+	flecks.scale_amount_max = 1.75
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	fade.colors = PackedColorArray([Color(1.0, 0.78, 0.37), Color(1.0, 0.65, 0.24), Color(1.0, 0.55, 0.14, 0.0)])
+	flecks.color_ramp = fade
+	flecks.material = _cave_sprite.material
+	get_parent().add_child(flecks)
+	flecks.global_position = global_position + Vector2(4.0, 4.0)
+	flecks.finished.connect(flecks.queue_free)
+	flecks.emitting = true
+
+
+func _finish_cave_descent() -> void:
+	velocity = Vector2.ZERO
+	apply_floor_snap()
+	_cave_descent_active = false
+	_cave_sprite.rotation = 0.0
+	_set_cave_compression(0.0)
+	play_cave_pose(&"idle")
+	GameState.show_message("A/D Move · Space Jump")
+
+
+func begin_cave_collection() -> void:
+	_cave_collecting = true
+	velocity = Vector2.ZERO
+	play_cave_pose(&"idle")
+
+
+func cave_glow_energy() -> float:
+	return 0.40 + _cave_flash + sin(_pulse_t * 11.0) * (0.024 if _cave_descent_active else 0.008)
+
+
+func _update_cave_descent(delta: float) -> void:
+	_cave_squash = move_toward(_cave_squash, 0.0, delta * 2.0)
+	_set_cave_compression(_cave_squash)
+
+	if _cave_settle_left > 0.0:
+		_cave_settle_left -= delta
+		_cave_sprite.rotation = rotate_toward(_cave_sprite.rotation, 0.0, delta * 12.0)
+		if _cave_settle_left <= 0.0:
+			_finish_cave_descent()
+		return
+
+	velocity.y = minf(MAX_FALL_SPEED, velocity.y + CAVE_FALL_GRAVITY * delta)
+	_cave_sprite.rotation += _cave_spin * delta
+	var supported := false
+	var time_left := delta
+	for sweep in range(3):
+		var motion := velocity * time_left
+		if motion.is_zero_approx():
+			break
+		var hit := move_and_collide(motion)
+		if hit == null:
+			break
+		var normal := hit.get_normal()
+		if hit.get_collider() == _cave_floor and normal.dot(Vector2.UP) > 0.9:
+			velocity = Vector2.ZERO
+			_cave_settle_left = CAVE_RECOVERY_TIME
+			_cave_squash = 0.28
+			_set_cave_compression(_cave_squash)
+			play_cave_pose(&"squash")
+			_cave_flash = 0.14
+			_play_cave_impact(true)
+			return
+		var impact_speed := -velocity.dot(normal)
+		if impact_speed <= 0.0:
+			break
+		supported = impact_speed < CAVE_IMPACT_SPEED
+		_respond_to_cave_rock(normal, impact_speed)
+		# Spend the remainder of this tick moving away from the contact.
+		time_left *= minf(hit.get_remainder().length() / motion.length(), 1.0)
+
+	if _cave_squash > 0.08:
+		play_cave_pose(&"squash")
+	elif supported:
+		play_cave_pose(&"slide")
+	else:
+		play_cave_pose(&"fall")
+
+
+func _respond_to_cave_rock(normal: Vector2, impact_speed: float) -> void:
+	var tangent := Vector2(-normal.y, normal.x)
+	var along := velocity.dot(tangent)
+	var surface_angle := tangent.angle()
+	if not _cave_hit_rock:
+		_cave_hit_rock = true
+		_cave_squash = 0.31
+		_cave_sprite.rotation = surface_angle
+		_cave_spin = -5.6
+		velocity = tangent * (along * 0.14) + normal * (impact_speed * 0.68)
+		shake_camera(1.5)
+		_play_cave_impact(false)
+	elif impact_speed >= CAVE_IMPACT_SPEED:
+		_cave_squash = 0.24
+		_cave_flash = -0.15
+		_cave_sprite.rotation = surface_angle
+		_cave_spin = 4.8
+		velocity = tangent * (along * 0.43) + normal * (impact_speed * 0.26)
+	else:
+		_cave_sprite.rotation = rotate_toward(_cave_sprite.rotation, surface_angle, 0.18)
+		_cave_spin = 0.0
+		velocity = tangent * clampf(along * 0.985, -140.0, 140.0)
 
 
 func set_camera_limits(left: int, top: int, right: int, bottom: int) -> void:
@@ -120,17 +311,12 @@ func _physics_process(delta: float) -> void:
 		_die()
 		return
 
-	if intro_falling:
-		velocity.x = 0.0
-		velocity.y = minf(MAX_FALL_SPEED * 0.72, velocity.y + GRAVITY * 0.65 * delta)
-		move_and_slide()
-		if is_on_floor():
-			intro_falling = false
-			visuals.scale = Vector2(1.35, 0.7)
-			shake_camera(4.5)
-			SoundFX.play_hit()
-			VFXUtil.spawn_burst(get_parent(), global_position + Vector2(0, 8), Color(1.0, 0.9, 0.5), 18, 110.0)
-			GameState.show_message("A shattered spark awakens in the dark...")
+	if _cave_descent_active:
+		_update_cave_descent(delta)
+		_update_visuals(delta)
+		return
+
+	if _cave_collecting:
 		_update_visuals(delta)
 		return
 
@@ -170,7 +356,8 @@ func _physics_process(delta: float) -> void:
 
 		# Horizontal movement
 		if input_dir != 0.0:
-			velocity.x = move_toward(velocity.x, input_dir * SPEED, ACCEL * delta)
+			var movement_speed := CAVE_CRAWL_SPEED if blob_only_mode else SPEED
+			velocity.x = move_toward(velocity.x, input_dir * movement_speed, ACCEL * delta)
 		else:
 			velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
 
@@ -221,13 +408,27 @@ func _update_camera_shake(delta: float) -> void:
 
 func _update_visuals(delta: float) -> void:
 	visuals.scale = visuals.scale.lerp(Vector2.ONE, 14.0 * delta)
-	if _blob_sprite:
-		_blob_sprite.visible = blob_only_mode
-		var bp := 0.7 + sin(_pulse_t * 5.0) * 0.06
-		_blob_sprite.scale = Vector2(bp, bp)
-	anim_sprite.visible = not blob_only_mode
-	anim_sprite.flip_h = facing < 0
+	if blob_only_mode:
+		_cave_flash = move_toward(_cave_flash, 0.0, 0.65 * delta)
+		_cave_glow.modulate.a = 0.78 + _cave_flash + sin(_pulse_t * 3.2) * 0.07
+		trail_particles.emitting = (_cave_descent_active or absf(velocity.x) > 10.0) and not _cave_collecting
+		if not _cave_descent_active and not _cave_collecting:
+			_cave_sprite.flip_h = facing < 0
+			if not is_on_floor():
+				play_cave_pose(&"fall")
+			elif absf(velocity.x) > 5.0:
+				play_cave_pose(&"crawl")
+			else:
+				play_cave_pose(&"idle")
+	else:
+		_update_standard_sprite(delta)
 
+	point_light.energy = 1.25 + sin(_pulse_t * 4.0) * 0.12
+	visuals.modulate.a = 0.45 if invuln_timer > 0.0 and int(_pulse_t * 24.0) % 2 == 0 else 1.0
+
+
+func _update_standard_sprite(delta: float) -> void:
+	anim_sprite.flip_h = facing < 0
 	if is_dashing:
 		if anim_sprite.animation != "dash":
 			anim_sprite.play("dash")
@@ -243,13 +444,6 @@ func _update_visuals(delta: float) -> void:
 			anim_sprite.play("idle")
 		anim_sprite.rotation = lerpf(anim_sprite.rotation, 0.0, 16.0 * delta)
 		anim_sprite.position = Vector2.ZERO
-
-	point_light.energy = 1.25 + sin(_pulse_t * 4.0) * 0.12
-
-	if invuln_timer > 0.0:
-		visuals.modulate.a = 0.45 if int(_pulse_t * 24.0) % 2 == 0 else 1.0
-	else:
-		visuals.modulate.a = 1.0
 
 
 func _start_dash(input_dir: float) -> void:
