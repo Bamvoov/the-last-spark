@@ -16,7 +16,7 @@ static func make_radial_texture(size: int = 128, inner: Color = Color(1, 1, 1, 1
 	return tex
 
 
-static func spawn_burst(parent: Node, pos: Vector2, color: Color, count: int = 14, speed: float = 110.0) -> void:
+static func spawn_burst(parent: Node, pos: Vector2, color: Color, count: int = 14, speed: float = 110.0) -> CPUParticles2D:
 	var p := CPUParticles2D.new()
 	p.position = pos
 	p.emitting = true
@@ -33,3 +33,4 @@ static func spawn_burst(parent: Node, pos: Vector2, color: Color, count: int = 1
 	p.color = color
 	parent.add_child(p)
 	p.finished.connect(p.queue_free)
+	return p
