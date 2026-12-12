@@ -283,6 +283,7 @@ func _finish_cave_descent() -> void:
 
 func begin_cave_collection(silhouette: ShaderMaterial = null) -> void:
 	_cave_collecting = true
+	_cave_recovery_distance = 0.0
 	velocity = Vector2.ZERO
 	play_cave_pose(&"idle")
 	_set_cave_compression(0.0)
@@ -291,7 +292,6 @@ func begin_cave_collection(silhouette: ShaderMaterial = null) -> void:
 		_cave_sprite.material = silhouette
 		anim_sprite.material = silhouette
 	set_sprite_scale(DEEP_CAVE_SPRITE_SCALE)
-	anim_sprite.position.y = CAVE_BLOB_FOOT_OFFSET - 3.5
 	anim_sprite.flip_h = _cave_sprite.flip_h
 	anim_sprite.play(&"idle")
 	anim_sprite.set_frame_and_progress(0, 0.0)

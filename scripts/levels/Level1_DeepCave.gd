@@ -1,5 +1,6 @@
 extends "res://scripts/levels/LevelBase.gd"
 
+const VineBarrier := preload("res://scripts/levels/VineBarrier.gd")
 const SwordInRockScene := preload("res://sword animation/SwordInRock.tscn")
 const SpiderEnemyScene := preload("res://scenes/entities/SpiderEnemy.tscn")
 const BossSpiderScene := preload("res://scenes/entities/BossSpider.tscn")
@@ -196,6 +197,13 @@ func _build_mountain(base_center: Vector2, s: float) -> void:
 	var sword := SwordInRockScene.instantiate()
 	sword.position = Vector2(top_left.x + 85.0 * s, top_left.y + 7.0 * s)
 	add_child(sword)
+
+	if not GameState.has_light_sword:
+		var vines := VineBarrier.new()
+		vines.name = "VineBarrier"
+		vines.position = Vector2(top_left.x + mw + 22.0, 308.0)
+		world_node.add_child(vines)
+		sword.extracted.connect(vines.open, CONNECT_ONE_SHOT)
 
 
 func _add_right_exit_glow() -> void:

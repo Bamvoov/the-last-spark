@@ -5,6 +5,19 @@ const PIXEL_DISTORT_SHADER := preload("res://shaders/pixel_distort.gdshader")
 const FLAME_TEX := preload("res://assets/sprites/player/idle_1.png")
 const FONT := preload("res://assets/fonts/cormorant-garamond/CormorantGaramond.ttf")
 
+const TREE_SCORE := preload("res://assets/audio/prequel/great_light_tree.ogg")
+const SHATTER_SCORE := preload("res://assets/audio/prequel/seven_flames.ogg")
+const INK_SOUND := preload("res://assets/audio/prequel/ink.ogg")
+
+const HEARTBEAT := preload("res://assets/audio/prequel/heartbeat.ogg")
+const FALLING_EMBER := preload("res://assets/audio/prequel/falling_ember.ogg")
+
+var _accent := AudioStreamPlayer.new()
+var _score := AudioStreamPlayer.new()
+var _ink := AudioStreamPlayer.new()
+var _letter_delay := 0.0
+var _letter_interval := 0.034
+var _ink_cooldown := 0.0
 var _tree_spr: Sprite2D
 var _tree_mat: ShaderMaterial
 var _leaf_particles: CPUParticles2D
@@ -19,11 +32,19 @@ var _skipping: bool = false
 
 
 func _ready() -> void:
+	add_child(_accent)
+	add_child(_score)
+	_score.stream = TREE_SCORE
+	add_child(_ink)
+	_ink.stream = INK_SOUND
+	_ink.volume_db = -16.0
 	_build_scene()
 	_run_cutscene.call_deferred()
 
 
 func _process(delta: float) -> void:
+	if not _skipping:
+		_type_story(delta)
 	_t += delta
 	if _tree_mat:
 		_tree_mat.set_shader_parameter("time_sec", _t)
@@ -32,6 +53,37 @@ func _process(delta: float) -> void:
 	else:
 		_camera.offset.x = 0.0
 	_camera.offset.y = 0.0
+
+
+func _start_line(line: String, delay := 0.0, interval := 0.034) -> void:
+	_dialogue_lbl.text = line
+	_dialogue_lbl.visible_characters = 0
+	_letter_delay = delay
+	_letter_interval = interval
+	_ink_cooldown = 0.0
+
+
+func _type_story(delta: float) -> void:
+	var line := _dialogue_lbl.text
+	if _dialogue_lbl.visible_characters < 0 or _dialogue_lbl.visible_characters >= line.length():
+		return
+	_ink_cooldown -= delta
+	_letter_delay -= delta
+	while _letter_delay <= 0.0 and _dialogue_lbl.visible_characters < line.length():
+		var index := _dialogue_lbl.visible_characters
+		var letter := line[index]
+		_dialogue_lbl.visible_characters += 1
+		_letter_delay += _letter_interval
+		if letter in [",", "—"]:
+			_letter_delay += 0.13
+		elif letter in [".", "…"]:
+			_letter_delay += 0.24
+		elif letter != " " and _ink_cooldown <= 0.0:
+			var word_start := index == 0 or line[index - 1] == " "
+			_ink.volume_db = -15.0 if word_start else -21.0
+			_ink.pitch_scale = randf_range(0.82, 1.06)
+			_ink.play()
+			_ink_cooldown = 0.085
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -107,7 +159,7 @@ func _build_scene() -> void:
 	_black_cut.z_index = 3
 	add_child(_black_cut)
 
-	# UI Layer: Placeholder Dialogue Box + Skip Hint + Screen Flash/Fade
+	# UI Layer: Dialogue Box + Skip Hint + Screen Flash/Fade
 	var ui := CanvasLayer.new()
 	ui.layer = 10
 	add_child(ui)
@@ -131,6 +183,7 @@ func _build_scene() -> void:
 	_dialogue_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_dialogue_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_dialogue_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dialogue_lbl.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	_dialogue_lbl.add_theme_font_override("font", FONT)
 	_dialogue_lbl.add_theme_font_size_override("font_size", 15)
 	_dialogue_lbl.add_theme_color_override("font_color", Color(0.96, 0.92, 0.82))
@@ -156,14 +209,15 @@ func _build_scene() -> void:
 
 func _run_cutscene() -> void:
 	# Scene 1: The Great Light Tree — pan upward from base of trunk to golden canopy
-	_dialogue_lbl.text = "[SCENE 1A PLACEHOLDER: Long ago, the Great Light Tree stood at the heart of the world.]"
+	_score.play()
+	_start_line("Long ago, the Great Light Tree stood at the heart of the world.", 0.42)
 	var s1 := create_tween().set_parallel()
 	s1.tween_property(_fade, "color:a", 0.0, 0.8).set_trans(Tween.TRANS_SINE)
 	s1.tween_property(_camera, "position:y", 180.0, 6.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await get_tree().create_timer(3.4).timeout
 	if _skipping:
 		return
-	_dialogue_lbl.text = "[SCENE 1B PLACEHOLDER: Its golden canopy bathed every forest and valley in endless warmth.]"
+	_start_line("Its golden canopy bathed every forest and valley in endless warmth.", 0.12, 0.042)
 	await s1.finished
 	if _skipping:
 		return
@@ -172,8 +226,9 @@ func _run_cutscene() -> void:
 		return
 
 	# Scene 2: Consumed by Darkness — billowing dark mist covers the whole tree, then BOOM
-	_dialogue_lbl.text = "[SCENE 2A PLACEHOLDER: Until a dark mist crept from the abyss, swallowing the forest.]"
-	SoundFX.play_boss_roar()
+	_start_line("Until a dark mist crept from the abyss, swallowing the forest.")
+	_accent.stream = HEARTBEAT
+	_accent.play()
 	_shake_x = 1.5
 	var s2 := create_tween().set_parallel()
 	s2.tween_property(_shadows[0], "position", Vector2(180, 180), 3.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -185,15 +240,11 @@ func _run_cutscene() -> void:
 	s2.tween_property(_tree_spr, "modulate", Color(0.0, 0.0, 0.0, 0.0), 3.1).set_trans(Tween.TRANS_SINE)
 	s2.tween_property(_tree_mat, "shader_parameter/pixel_size", 11.0, 3.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	s2.tween_property(_tree_mat, "shader_parameter/distortion", 0.045, 3.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await get_tree().create_timer(2.4).timeout
-	if _skipping:
-		return
-	_leaf_particles.emitting = false
-	await get_tree().create_timer(0.8).timeout
-	if _skipping:
-		return
-	_dialogue_lbl.text = "[SCENE 2B PLACEHOLDER: Thick shadow fog engulfed the entire tree—and then...]"
+	s2.tween_callback(_leaf_particles.set_emitting.bind(false)).set_delay(2.4)
+	s2.tween_callback(_start_line.bind("The shadows closed around the tree…", 0.0, 0.044)).set_delay(3.2)
 	await s2.finished
+	if _skipping:
+		return
 	_tree_spr.hide()
 	_shake_x = 0.0
 	await get_tree().create_timer(2.0).timeout
@@ -201,9 +252,9 @@ func _run_cutscene() -> void:
 		return
 
 	# Scene 3: BOOM — flash & 7 bright flame shards scatter
-	_dialogue_lbl.text = "[SCENE 3A PLACEHOLDER: BOOM! The Great Light shattered into seven living flames.]"
-	SoundFX.play_shard()
-	SoundFX.play_boss_roar()
+	_score.stream = SHATTER_SCORE
+	_score.play()
+	_start_line("The Great Light shattered into seven living flames.", 0.16, 0.041)
 	_shake_x = 8.0
 	_fade.color = Color(1, 1, 1, 1)
 	await get_tree().create_timer(0.1).timeout
@@ -218,8 +269,14 @@ func _run_cutscene() -> void:
 	await get_tree().create_timer(3.4).timeout
 	if _skipping:
 		return
-	_dialogue_lbl.text = "[SCENE 3B PLACEHOLDER: Six scattered across the dark world—and one last spark fell into the deep.]"
-	await get_tree().create_timer(3.4).timeout
+	_start_line("Six scattered across the world. One last spark fell into the deep.")
+	# Let the first sentence settle before the last spark's descending note.
+	await get_tree().create_timer(1.33).timeout
+	if _skipping:
+		return
+	_accent.stream = FALLING_EMBER
+	_accent.play()
+	await get_tree().create_timer(2.07).timeout
 	if _skipping:
 		return
 
@@ -280,7 +337,10 @@ func _skip_to_game() -> void:
 	if _skipping:
 		return
 	_skipping = true
-	var tw := create_tween()
+	var tw := create_tween().set_parallel()
+	_ink.stop()
+	for voice in [_score, _accent]:
+		tw.tween_property(voice, "volume_db", -60.0, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(_fade, "color", Color(0, 0, 0, 1), 0.4).set_trans(Tween.TRANS_SINE)
 	await tw.finished
 	GameState.load_level(0)

@@ -27,6 +27,7 @@ var _dir: int = 1
 var _attacking: bool = false
 var _attack_timer: float = 0.0
 var _attack_cd: float = 0.8
+var _recovery := 0.0
 var _hit_stun: float = 0.0
 var _flash_timer: float = 0.0
 var _web_state: int = 0 # 0=landed, 1=hanging, 2=dropping
@@ -115,11 +116,13 @@ func _physics_process(delta: float) -> void:
 	if _hit_stun > 0.0:
 		_hit_stun -= delta
 		velocity.x = move_toward(velocity.x, 0.0, 480.0 * delta)
+	elif _recovery > 0.0:
+		_recovery = maxf(0.0, _recovery - delta)
+		velocity.x = move_toward(velocity.x, 0.0, 460.0 * delta)
 	elif _attacking:
 		_attack_timer -= delta
 		if _attack_timer <= 0.0:
-			_attacking = false
-			anim_sprite.play("walk")
+			_end_lunge(false)
 	else:
 		# Check for leap attack if player is close on the same ledge
 		if player and _attack_cd <= 0.0:
@@ -132,7 +135,17 @@ func _physics_process(delta: float) -> void:
 			if anim_sprite.animation != "walk":
 				anim_sprite.play("walk")
 
+	# Sweep the spider body against the player only during a committed leap.
+	var can_hit: bool = _attacking and player != null and not player.get("is_dashing")
+	set_collision_mask_value(2, can_hit)
 	move_and_slide()
+	if can_hit:
+		for i in get_slide_collision_count():
+			if get_slide_collision(i).get_collider() == player:
+				player.take_damage(1, Vector2(_dir * 190.0, -145.0))
+				_end_lunge(true)
+				break
+
 
 	# Keep spider roaming cleanly within its platform bounds
 	if global_position.x <= patrol_min_x:
@@ -141,13 +154,24 @@ func _physics_process(delta: float) -> void:
 	elif global_position.x >= patrol_max_x:
 		global_position.x = patrol_max_x
 		_dir = -1
-	elif is_on_wall() and _hit_stun <= 0.0:
+	elif is_on_wall() and _hit_stun <= 0.0 and _recovery <= 0.0:
 		_dir *= -1
 
 	anim_sprite.flip_h = _dir < 0
 	eye_light.position.x = _dir * 10.0
 
 	_check_player_touch(player)
+
+
+func _end_lunge(hit: bool) -> void:
+	_attacking = false
+	set_collision_mask_value(2, false)
+	_recovery = 0.27
+	velocity.x = -_dir * 82.0 if hit else 0.0
+	if hit:
+		velocity.y = -68.0
+		_dir *= -1
+	anim_sprite.play("walk")
 
 
 func _start_attack(dir_to_player: int) -> void:
@@ -162,6 +186,8 @@ func _start_attack(dir_to_player: int) -> void:
 
 
 func _check_player_touch(player: Node2D) -> void:
+	if _attacking or _recovery > 0.0:
+		return
 	if player and global_position.distance_to(player.global_position) < 20.0:
 		if player.has_method("take_damage"):
 			var kb := Vector2((1 if player.global_position.x >= global_position.x else -1) * 190.0, -145.0)
@@ -175,6 +201,7 @@ func take_damage(amount: int, knockback: Vector2 = Vector2.ZERO) -> void:
 	_flash_timer = 0.14
 	_hit_stun = 0.22
 	_attacking = false
+	set_collision_mask_value(2, false)
 	velocity = knockback
 	if hp <= 0:
 		GameState.restore_energy(15.0)

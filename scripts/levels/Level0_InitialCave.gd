@@ -1,5 +1,7 @@
 extends "res://scripts/levels/LevelBase.gd"
 
+const ShardGather := preload("res://scripts/levels/ShardGather.gd")
+const AWAKENING := preload("res://assets/audio/shard_awakening.ogg")
 const CAVE_ART := preload("res://initial-cave.png")
 const EVOLUTION_SHADER := preload("res://shaders/cave_evolution.gdshader")
 const CAVE_LIGHT := preload("res://shaders/intro_cave_light.gdshader")
@@ -170,22 +172,17 @@ func _add_story_shard() -> void:
 	_shard_halo.material = glow_material
 	_shard.add_child(_shard_halo)
 
-	var orb := Polygon2D.new()
-	var outline := PackedVector2Array()
-	for point in range(20):
-		outline.append(Vector2.RIGHT.rotated(TAU * point / 20.0) * 7.0)
-	orb.polygon = outline
-	orb.color = GOLD
-	orb.material = glow_material
-	_shard.add_child(orb)
+	var shard := Polygon2D.new()
+	shard.polygon = PackedVector2Array([Vector2(0, -11), Vector2(9, 7), Vector2(-9, 7)])
+	shard.vertex_colors = PackedColorArray([Color.WHITE, Color("ffc44c"), Color("e98b16")])
+	shard.material = glow_material
+	_shard.add_child(shard)
 
-	var highlight := Polygon2D.new()
-	highlight.polygon = outline
-	highlight.position = Vector2(-1.5, -2.0)
-	highlight.scale = Vector2.ONE * 0.48
-	highlight.color = Color(1, 0.93, 0.71)
-	highlight.material = glow_material
-	_shard.add_child(highlight)
+	var facet := Polygon2D.new()
+	facet.polygon = PackedVector2Array([Vector2(0, -9), Vector2(0, 3), Vector2(-7, 6)])
+	facet.color = Color("fff6b8")
+	facet.material = glow_material
+	_shard.add_child(facet)
 
 	var motes := CPUParticles2D.new()
 	motes.amount = 3
@@ -295,55 +292,41 @@ func _collect_shard() -> void:
 	var silhouette := ShaderMaterial.new()
 	silhouette.shader = EVOLUTION_SHADER
 	player.begin_cave_collection(silhouette)
-	SoundFX.play_shard()
-	var merge := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-	create_tween().set_trans(Tween.TRANS_SINE).tween_property(self, "_evolution_zoom", 0.42, 0.85)
-	merge.tween_property(_shard, "global_position", player.global_position, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	merge.tween_property(_shard, "scale", Vector2.ONE * 0.15, 0.24)
-	await merge.finished
-	_merged = true
-	_shard.hide()
-	var motes := VFXUtil.spawn_burst(self, player.global_position, GOLD, 8, 45.0)
-	motes.material = _shard_halo.material
-	motes.gravity = Vector2(0, -75)
-	var pulses := create_tween().set_trans(Tween.TRANS_SINE)
-	for hold in [0.08, 0.16, 0.28]:
-		pulses.tween_method(_set_evolution_glow.bind(silhouette), 0.25, 1.0, 0.20)
-		pulses.tween_callback(player.show_cave_evolution.bind(true))
-		pulses.tween_interval(hold)
-		pulses.tween_method(_set_evolution_glow.bind(silhouette), 1.0, 0.25, 0.17)
-		if hold < 0.28:
-			pulses.tween_callback(player.show_cave_evolution.bind(false))
-			pulses.tween_interval(0.12)
-	await pulses.finished
+	var sound := AudioStreamPlayer.new()
+	sound.stream = AWAKENING
+	add_child(sound)
+	sound.finished.connect(sound.queue_free)
+	sound.play()
 
-	_expand_evolution_ring()
-	var reveal := create_tween().set_trans(Tween.TRANS_SINE)
-	reveal.tween_method(_set_evolution_glow.bind(silhouette), 0.25, 0.0, 0.22)
-	reveal.tween_property(self, "_evolution_zoom", 0.0, 0.45)
+	var dust := VFXUtil.spawn_burst(self, _shard.global_position, GOLD, 14, 32.0)
+	dust.material = _shard_halo.material
+	dust.gravity = Vector2.UP * 24.0
+	var gather := ShardGather.new()
+	player.add_child(gather)
+	gather.position.y = 4.0
+	var floor_y := player.position.y
+	var lift := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	lift.tween_property(_shard, "scale", Vector2.ZERO, 0.42)
+	lift.tween_property(self, "_evolution_zoom", 0.52, 1.6)
+	lift.tween_property(player, "position:y", floor_y - 38.0, 1.25)
+	lift.tween_property(player, "position:y", floor_y - 42.0, 0.75).set_delay(1.25)
+	lift.tween_property(player, "position:y", floor_y - 39.0, 0.7).set_delay(2.0)
+	lift.tween_property(gather, "position:y", -8.0, 0.45).set_delay(2.25)
+	lift.tween_method(_set_evolution_glow.bind(silhouette), 0.0, 1.0, 2.7)
+	await lift.finished
+	_shard.hide()
+	player.show_cave_evolution(true)
+	var reveal := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	reveal.tween_method(_set_evolution_glow.bind(silhouette), 1.0, 0.0, 0.54)
+	reveal.tween_property(player, "position:y", floor_y, 0.84).set_delay(0.46)
+	reveal.tween_property(self, "_evolution_zoom", 0.0, 1.0).set_delay(0.3)
 	await reveal.finished
+	gather.queue_free()
 	player.finish_cave_evolution()
+	_merged = true
 	GameState.show_message("Enter the white light on the right!")
 
 
 func _set_evolution_glow(amount: float, silhouette: ShaderMaterial) -> void:
 	silhouette.set_shader_parameter("silhouette", amount)
-	_light_surge = amount * 0.48
-
-
-func _expand_evolution_ring() -> void:
-	var ring := Line2D.new()
-	for point in range(32):
-		ring.add_point(Vector2.RIGHT.rotated(TAU * point / 32.0) * 12.0)
-	ring.closed = true
-	ring.width = 1.3
-	ring.default_color = GOLD
-	ring.antialiased = true
-	ring.material = _shard_halo.material
-	ring.z_index = 2
-	add_child(ring)
-	ring.global_position = player.global_position + Vector2.UP * 8.0
-	var ripple := ring.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	ripple.tween_property(ring, "scale", Vector2.ONE * 3.6, 0.55)
-	ripple.tween_property(ring, "modulate:a", 0.0, 0.55)
-	ripple.chain().tween_callback(ring.queue_free)
+	_light_surge = amount * 0.72
