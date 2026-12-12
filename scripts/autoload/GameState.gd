@@ -50,7 +50,7 @@ func start_new_game() -> void:
 	has_light_sword = false
 	has_light_strike = false
 	boss_active = false
-	load_level(0)
+	get_tree().change_scene_to_file("res://scenes/levels/Intro_Prequel.tscn")
 
 
 func load_level(index: int) -> void:

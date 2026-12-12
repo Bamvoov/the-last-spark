@@ -22,3 +22,4 @@ res://sword animation/SwordInRock.tscn
 res://scripts/entities/SpiderEnemy.gd
 res://scripts/entities/BossSpider.gd
 res://scripts/entities/SunShard.gd
+res://scripts/levels/IntroPrequel.gd

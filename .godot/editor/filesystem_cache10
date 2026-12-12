@@ -55,7 +55,8 @@ fall_0.png::CompressedTexture2D::6297221334184189573::1797057976::1797057976::1:
 fall_1.png::CompressedTexture2D::164639052046514266::1797057976::1797057976::1::::<><><>0<>0<>3e9e687facc4be80527d79b47260b366<>res://.godot/imported/fall_1.png-72b412e7a07903eba987b715cd062ca8.ctex::
 fall_2.png::CompressedTexture2D::722115867169230786::1797057976::1797057976::1::::<><><>0<>0<>773334dba9ebcbb26ee31b5d17481d17<>res://.godot/imported/fall_2.png-59be5f3c5b86090fac3672449fd61b21.ctex::
 fall_3.png::CompressedTexture2D::4404523470759746157::1797057976::1797057976::1::::<><><>0<>0<>2187701e74ed9f3dd21abffde2663c6b<>res://.godot/imported/fall_3.png-9e7fdac63c2180dcb75befe2cec64fc4.ctex::
-::res://assets/sprites/props/::1797071584
+::res://assets/sprites/props/::1797076892
+great_light_tree.png::CompressedTexture2D::4424065389591457159::1797076885::1797076892::1::::<><><>0<>0<>f9ea0297d923966d7225c75cfbaa968b<>res://.godot/imported/great_light_tree.png-5298139808103b8dac4587a10e31f293.ctex::
 light_sword.png::CompressedTexture2D::8138879556268141578::1797057976::1797057976::1::::<><><>0<>0<>ff666cba3d749ea90ba7866ae741edcb<>res://.godot/imported/light_sword.png-4e7b13aa51acd104dd4a68d1ba925eb7.ctex::
 light_sword_pedestal.png::CompressedTexture2D::5333899661481598666::1797057976::1797057976::1::::<><><>0<>0<>674e54ed614160956e9e4b1e6715c129<>res://.godot/imported/light_sword_pedestal.png-60aca648dc6711e952528b482269ca6a.ctex::
 mountain_level1.png::CompressedTexture2D::7988966281023869782::1797060745::1797060754::1::::<><><>0<>0<>13d17a11ce5114369e24ebd0a4043817<>res://.godot/imported/mountain_level1.png-bf6b5082c2b30115ccf7a4665e3dd0ee.ctex::
@@ -1037,8 +1038,9 @@ ShadowOrb.tscn::PackedScene::-1::1796994939::0::1::::<><><>0<>0<><>::res://scrip
 SpiderEnemy.tscn::PackedScene::-1::1797063134::0::1::::<><><>0<>0<><>::
 SunShard.tscn::PackedScene::-1::1796994939::0::1::::<><><>0<>0<><>::res://scripts/entities/SunShard.gd
 WebProjectile.tscn::PackedScene::-1::1797070770::0::1::::<><><>0<>0<><>::
-::res://scenes/levels/::1797057976
+::res://scenes/levels/::1797076578
 Ending_Dawn.tscn::PackedScene::-1::1796995005::0::1::::<><><>0<>0<><>::res://scripts/levels/EndingDawn.gd
+Intro_Prequel.tscn::PackedScene::-1::1797076578::0::1::::<><><>0<>0<><>::
 Level0_InitialCave.tscn::PackedScene::-1::1797074713::0::1::::<><><>0<>0<><>::
 Level1_DeepCave.tscn::PackedScene::-1::1797057976::0::1::::<><><>0<>0<><>::res://scripts/levels/Level1_DeepCave.gd
 Level2_Caverns.tscn::PackedScene::-1::1797006033::0::1::::<><><>0<>0<><>::res://scripts/levels/Level2_Caverns.gd
@@ -1052,7 +1054,7 @@ HUD.tscn::PackedScene::-1::1796995028::0::1::::<><><>0<>0<><>::res://scripts/ui/
 MainMenu.tscn::PackedScene::-1::1797074713::0::1::::<><><>0<>0<><>::res://scripts/ui/MainMenu.gd<>res://DeepCave-CubeAssets/Background/DeepCaveBG-Base.png
 ::res://scripts/::1796995028
 ::res://scripts/autoload/::1797057976
-GameState.gd::GDScript::508555520832999963::1797057976::0::1::::<>Node<><>0<>0<><>::
+GameState.gd::GDScript::508555520832999963::1797076578::0::1::::<>Node<><>0<>0<><>::
 SoundFX.gd::GDScript::2086507847108691403::1796994850::0::1::::<>Node<><>0<>0<><>::
 ::res://scripts/entities/::1797070796
 BossSpider.gd::GDScript::3614315498176405732::1797072938::0::1::::<>CharacterBody2D<><>0<>0<><>::
@@ -1065,10 +1067,11 @@ ShadowOrb.gd::GDScript::8815719428918241168::1796994931::0::1::::<>Area2D<><>0<>
 SpiderEnemy.gd::GDScript::1484774100546428366::1797069792::0::1::::<>CharacterBody2D<><>0<>0<><>::
 SunShard.gd::GDScript::6635951892488600504::1797070975::0::1::::<>Area2D<><>0<>0<><>::
 WebProjectile.gd::GDScript::5678267674685669124::1797070770::0::1::::<>Area2D<><>0<>0<><>::
-::res://scripts/levels/::1797074713
+::res://scripts/levels/::1797076638
 CaveMeteor.gd::GDScript::6582659273596953904::1797074713::0::1::::<>Node2D<><>0<>0<><>::
 EndingDawn.gd::GDScript::7967141287034240319::1796994999::0::1::::<>Node2D<><>0<>0<><>::
-Level0_InitialCave.gd::GDScript::1685360298974209159::1797074810::0::1::::<>Node2D<><>0<>0<><>::
+IntroPrequel.gd::GDScript::2602553550439461130::1797076919::0::1::::<>Node2D<><>0<>0<><>::
+Level0_InitialCave.gd::GDScript::1685360298974209159::1797074936::0::1::::<>Node2D<><>0<>0<><>::
 Level1_DeepCave.gd::GDScript::1450193286801096760::1797072738::0::1::::<>Node2D<><>0<>0<><>::
 Level2_Caverns.gd::GDScript::3555981692195416774::1797057976::0::1::::<>Node2D<><>0<>0<><>::
 Level3_NightForest.gd::GDScript::7098338155105834588::1797057976::0::1::::<>Node2D<><>0<>0<><>::
