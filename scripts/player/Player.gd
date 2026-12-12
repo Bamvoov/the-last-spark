@@ -15,6 +15,7 @@ const SHORT_ATTACK_CD := 0.26
 const LONG_ATTACK_CD := 0.28
 const LONG_ATTACK_COST := 18.0
 const ENERGY_REGEN := 16.0
+const ENABLE_RANGED_SHOOT := false
 
 const LightSlashScene := preload("res://scenes/player/LightSlash.tscn")
 const LightBoltScene := preload("res://scenes/player/LightBolt.tscn")
@@ -278,6 +279,24 @@ func begin_cave_collection() -> void:
 	play_cave_pose(&"idle")
 
 
+func awaken_from_cave_shard() -> void:
+	_cave_collecting = false
+	blob_only_mode = false
+	sword_locked = true
+	_cutscene_locked = true
+	if _cave_sprite:
+		_cave_sprite.hide()
+	if _cave_glow:
+		_cave_glow.hide()
+	point_light.show()
+	set_sprite_scale(2.0)
+	anim_sprite.visible = true
+	anim_sprite.play("move")
+	anim_sprite.scale = Vector2(0.8, 0.8)
+	var grow := create_tween()
+	grow.tween_property(anim_sprite, "scale", Vector2(_base_sprite_scale, _base_sprite_scale), 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 func cave_glow_energy() -> float:
 	return 0.40 + _cave_flash + sin(_pulse_t * 11.0) * (0.024 if _cave_descent_active else 0.008)
 
@@ -428,7 +447,7 @@ func _physics_process(delta: float) -> void:
 	if not blob_only_mode and not sword_locked and GameState.has_light_sword and Input.is_action_just_pressed("attack_short") and short_cd_timer <= 0.0:
 		_do_short_attack()
 
-	if not blob_only_mode and Input.is_action_just_pressed("attack_long") and long_cd_timer <= 0.0:
+	if ENABLE_RANGED_SHOOT and not blob_only_mode and Input.is_action_just_pressed("attack_long") and long_cd_timer <= 0.0:
 		_do_long_attack()
 
 	if is_dashing:
@@ -553,22 +572,26 @@ func _update_visuals(delta: float) -> void:
 
 
 func _update_standard_sprite(delta: float) -> void:
+	anim_sprite.visible = true
 	anim_sprite.flip_h = facing < 0
 	if is_dashing:
 		if anim_sprite.animation != "dash":
 			anim_sprite.play("dash")
 		anim_sprite.rotation += 14.0 * delta
 		anim_sprite.position = Vector2(0.0, _base_sprite_y)
-	elif absf(velocity.x) > 15.0 or not is_on_floor():
+	elif _cutscene_locked or absf(velocity.x) > 15.0 or not is_on_floor():
 		if anim_sprite.animation != "move":
 			anim_sprite.play("move")
-		anim_sprite.rotation = lerpf(anim_sprite.rotation, facing * 0.1, 16.0 * delta)
+		anim_sprite.rotation = lerpf(anim_sprite.rotation, facing * 0.16, 16.0 * delta)
 		anim_sprite.position.y = _base_sprite_y + (sin(_pulse_t * 16.0) * 1.5 if is_on_floor() else 0.0)
+		if not _cutscene_locked:
+			anim_sprite.scale = Vector2(_base_sprite_scale, _base_sprite_scale)
 	else:
 		if anim_sprite.animation != "idle":
 			anim_sprite.play("idle")
 		anim_sprite.rotation = lerpf(anim_sprite.rotation, 0.0, 16.0 * delta)
 		anim_sprite.position = Vector2(0.0, _base_sprite_y)
+		anim_sprite.scale = Vector2(_base_sprite_scale, _base_sprite_scale)
 
 
 func _start_dash(input_dir: float) -> void:

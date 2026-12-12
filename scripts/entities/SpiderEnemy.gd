@@ -15,6 +15,9 @@ const TEX_ATK_4 := preload("res://assets/sprites/enemies/spider/attack_4.png")
 @export var patrol_min_x: float = 0.0
 @export var patrol_max_x: float = 200.0
 @export var max_hp: int = 3
+@export var drop_from_web: bool = false
+@export var web_drop_height: float = 165.0
+@export var drop_trigger_distance: float = 230.0
 
 @onready var anim_sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var eye_light: PointLight2D = $EyeLight
@@ -26,6 +29,9 @@ var _attack_timer: float = 0.0
 var _attack_cd: float = 0.8
 var _hit_stun: float = 0.0
 var _flash_timer: float = 0.0
+var _web_state: int = 0 # 0=landed, 1=hanging, 2=dropping
+var _web_target_y: float = 0.0
+var _web_alpha: float = 0.0
 
 
 func _ready() -> void:
@@ -36,6 +42,11 @@ func _ready() -> void:
 		patrol_max_x = global_position.x + 60.0
 	_setup_animations()
 	eye_light.texture = VFXUtil.make_radial_texture(64, Color(1.0, 0.18, 0.2, 0.9), Color(1.0, 0.05, 0.05, 0.0))
+	if drop_from_web:
+		_web_target_y = global_position.y
+		global_position.y = _web_target_y - web_drop_height
+		_web_state = 1
+		_web_alpha = 0.85
 
 
 func _setup_animations() -> void:
@@ -71,10 +82,35 @@ func _physics_process(delta: float) -> void:
 	if _attack_cd > 0.0:
 		_attack_cd -= delta
 
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+
+	if _web_state == 1:
+		# Hanging on white web string until player approaches
+		if player and absf(player.global_position.x - global_position.x) < drop_trigger_distance:
+			_web_state = 2
+			velocity = Vector2.ZERO
+		queue_redraw()
+		return
+	elif _web_state == 2:
+		# Descend rapidly along the white web string onto the cliff
+		velocity.x = 0.0
+		velocity.y = move_toward(velocity.y, 260.0, 950.0 * delta)
+		global_position.y += velocity.y * delta
+		if global_position.y >= _web_target_y:
+			global_position.y = _web_target_y
+			velocity.y = 0.0
+			_web_state = 0
+			VFXUtil.spawn_burst(get_parent(), global_position, Color(0.92, 0.95, 1.0), 8, 65.0)
+		queue_redraw()
+		_check_player_touch(player)
+		return
+
+	if _web_alpha > 0.0:
+		_web_alpha = maxf(0.0, _web_alpha - delta * 2.2)
+		queue_redraw()
+
 	if not is_on_floor():
 		velocity.y = minf(480.0, velocity.y + 900.0 * delta)
-
-	var player := get_tree().get_first_node_in_group("player") as Node2D
 
 	if _hit_stun > 0.0:
 		_hit_stun -= delta
@@ -133,6 +169,8 @@ func _check_player_touch(player: Node2D) -> void:
 
 
 func take_damage(amount: int, knockback: Vector2 = Vector2.ZERO) -> void:
+	if _web_state != 0:
+		_web_state = 0
 	hp -= amount
 	_flash_timer = 0.14
 	_hit_stun = 0.22
@@ -142,3 +180,9 @@ func take_damage(amount: int, knockback: Vector2 = Vector2.ZERO) -> void:
 		GameState.restore_energy(15.0)
 		VFXUtil.spawn_burst(get_parent(), global_position, Color(0.85, 0.15, 0.22), 16, 125.0)
 		queue_free()
+
+
+func _draw() -> void:
+	if _web_alpha > 0.01:
+		var web_col := Color(0.95, 0.97, 1.0, _web_alpha)
+		draw_line(Vector2(0.0, -16.0), Vector2(0.0, -420.0), web_col, 1.3, true)

@@ -19,3 +19,6 @@ res://sword animation/AbilityAcquireOverlay.gd
 res://sword animation/AbilityAcquireOverlay.tscn
 res://sword animation/SwordInRock.gd
 res://sword animation/SwordInRock.tscn
+res://scripts/entities/SpiderEnemy.gd
+res://scripts/entities/BossSpider.gd
+res://scripts/entities/SunShard.gd

@@ -63,7 +63,7 @@ func _refresh() -> void:
 	$MarginContainer/TopRow/RightBox/ControlsHint.text = (
 		"A/D Move | R Retry"
 		if is_intro
-		else "A/D Move | W/Space Jump x2 | Shift Dash | J Slash | L Bolt | R Retry"
+		else "A/D Move | W/Space Jump x2 | Shift Dash | J Slash | R Retry"
 	)
 	hp_label.text = "SPARK HP: %d / %d" % [GameState.hp, GameState.max_hp]
 	energy_bar.max_value = GameState.max_energy

@@ -183,19 +183,6 @@ func _update_visual_juice(_delta: float) -> void:
 func _complete_extraction() -> void:
 	state = PullState.EXTRACTED
 	_prompt_node.visible = false
-
-	# Display light_sword_pedestal.png cleanly over the pedestal node
-	var rock_vis := get_node_or_null("RockPedestal")
-	if rock_vis:
-		rock_vis.visible = false
-	_sword_node.visible = false
-	var sprite := Sprite2D.new()
-	sprite.name = "PedestalSprite"
-	sprite.texture = TEX_PEDESTAL
-	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite.position = Vector2(0, -20)
-	sprite.scale = Vector2(2.0, 2.0)
-	add_child(sprite)
 	_flicker_val = 1.0
 	struggle_updated.emit(1.0, 1.0)
 

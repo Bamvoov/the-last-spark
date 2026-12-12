@@ -3,6 +3,7 @@ extends Area2D
 var _t: float = 0.0
 var _base_y: float = 0.0
 var _collected: bool = false
+var _dropping: bool = false
 
 
 func _ready() -> void:
@@ -15,8 +16,23 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	position.y = _base_y + sin(_t * 3.2) * 5.0
+	if not _dropping:
+		position.y = _base_y + sin(_t * 3.2) * 5.0
 	queue_redraw()
+
+
+func drop_from(start_pos: Vector2, target_pos: Vector2) -> void:
+	_dropping = true
+	position = start_pos
+	_base_y = target_pos.y
+	var tw := create_tween()
+	tw.tween_method(func(u: float) -> void:
+		var p := start_pos.lerp(target_pos, u)
+		p.y -= sin(u * PI) * 48.0
+		position = p
+	, 0.0, 1.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await tw.finished
+	_dropping = false
 
 
 func _draw() -> void:

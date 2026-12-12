@@ -223,6 +223,34 @@ func _add_right_exit_glow() -> void:
 	motes.z_index = 2
 	add_child(motes)
 
+	# Player-controlled exit trigger inside the hazy white right edge
+	var exit_area := Area2D.new()
+	exit_area.name = "RightExitTrigger"
+	exit_area.position = Vector2(615.0, 120.0)
+	exit_area.collision_layer = 0
+	exit_area.collision_mask = 2
+	var col := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(90.0, 560.0)
+	col.shape = rect
+	exit_area.add_child(col)
+	add_child(exit_area)
+	exit_area.body_entered.connect(_on_right_exit_entered)
+
+
+var _exiting := false
+
+
+func _on_right_exit_entered(body: Node2D) -> void:
+	if _exiting or not _merged or body != player:
+		return
+	_exiting = true
+	player.set_cutscene_locked(true)
+	var tw := create_tween()
+	tw.tween_property(_fade, "color", Color(1.0, 1.0, 1.0, 1.0), 0.35).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+	GameState.advance_level()
+
 
 func _on_shard_touched(body: Node2D) -> void:
 	if _collecting or body != player:
@@ -241,11 +269,23 @@ func _collect_shard() -> void:
 	await merge.finished
 	_merged = true
 	_shard.hide()
-	var motes := VFXUtil.spawn_burst(self, player.global_position, GOLD, 8, 45.0)
+
+	# Float gently and grow to Level 1 blob size, then return control to the player
+	player.awaken_from_cave_shard()
+	player.shake_camera(5.0)
+	var motes := VFXUtil.spawn_burst(self, player.global_position, GOLD, 18, 85.0)
 	motes.material = _shard_halo.material
-	motes.gravity = Vector2(0, -75)
-	var reveal := create_tween()
-	reveal.tween_property(self, "_light_surge", 1.0, 0.19).set_trans(Tween.TRANS_SINE)
-	reveal.tween_property(_fade, "color", Color.BLACK, 0.35)
-	await reveal.finished
-	GameState.advance_level()
+	motes.gravity = Vector2(0, -65)
+
+	var start_y := player.global_position.y
+	var float_tw := create_tween().set_parallel()
+	float_tw.tween_property(self, "_light_surge", 1.0, 0.55).set_trans(Tween.TRANS_SINE)
+	float_tw.tween_property(player, "global_position:y", start_y - 24.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await float_tw.finished
+
+	var settle_tw := create_tween()
+	settle_tw.tween_property(player, "global_position:y", start_y, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await settle_tw.finished
+
+	player.set_cutscene_locked(false)
+	GameState.show_message("Enter the white light on the right!")

@@ -2,6 +2,8 @@ extends Area2D
 
 @export var requires_boss: bool = false
 @export var required_shards: int = -1
+@export var invisible_portal: bool = false
+@export var portal_height: float = 0.0
 
 var _t: float = 0.0
 var _boss_done: bool = false
@@ -11,9 +13,18 @@ var _cooldown_msg: float = 0.0
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	GameState.boss_defeated.connect(func(): _boss_done = true)
+	if portal_height > 0.0:
+		var shape := get_node_or_null("CollisionShape2D") as CollisionShape2D
+		if shape:
+			var rect := RectangleShape2D.new()
+			rect.size = Vector2(48.0, portal_height)
+			shape.shape = rect
 	var light := get_node_or_null("PointLight2D") as PointLight2D
-	if light and light.texture == null:
-		light.texture = VFXUtil.make_radial_texture(160, Color(1.0, 0.92, 0.55, 1.0), Color(1.0, 0.7, 0.2, 0.0))
+	if light:
+		if invisible_portal:
+			light.enabled = false
+		elif light.texture == null:
+			light.texture = VFXUtil.make_radial_texture(160, Color(1.0, 0.92, 0.55, 1.0), Color(1.0, 0.7, 0.2, 0.0))
 
 
 func _process(delta: float) -> void:
@@ -37,6 +48,8 @@ func _is_unlocked() -> bool:
 
 
 func _draw() -> void:
+	if invisible_portal:
+		return
 	var unlocked := _is_unlocked()
 	var ring_col := Color(1.0, 0.9, 0.4, 0.9) if unlocked else Color(0.45, 0.35, 0.55, 0.5)
 	var core_col := Color(1.0, 0.98, 0.8, 0.75) if unlocked else Color(0.2, 0.15, 0.3, 0.35)
