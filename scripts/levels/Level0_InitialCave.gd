@@ -1,11 +1,16 @@
 extends "res://scripts/levels/LevelBase.gd"
 
 const CAVE_ART := preload("res://initial-cave.png")
+const EVOLUTION_SHADER := preload("res://shaders/cave_evolution.gdshader")
 const CAVE_LIGHT := preload("res://shaders/intro_cave_light.gdshader")
 const SHARD_POSITION := Vector2(450, 288)
 const GOLD := Color(1, 0.78, 0.33)
 const FLOOR_Y := 304.0
-const FALL_START := Vector2(39, -26)
+const FALL_START := Vector2(-10, -1190)
+const METEOR_VELOCITY := Vector2(22, 95)
+const METEOR_ZOOM := 3.05
+const CAVE_ZOOM := 1.8
+const MeteorOpening := preload("res://scripts/levels/CaveMeteor.gd")
 
 
 var _lighting := ShaderMaterial.new()
@@ -16,14 +21,16 @@ var _elapsed := 0.0
 var _collecting := false
 var _merged := false
 var _light_surge := 0.0
+var _evolution_zoom := 0.0
+var _meteor: Node2D
 
 
 func _ready() -> void:
 	super._ready()
-	player.set_camera_limits(-135, -148, level_width, level_height)
+	player.set_camera_limits(-135, -1490, level_width, level_height)
 	var camera := player.get_node("Camera2D") as Camera2D
-	camera.zoom = Vector2(1.8, 1.8)
-	camera.position_smoothing_speed = 7.0
+	_update_fall_camera(camera, 0.0)
+	camera.force_update_scroll()
 	camera.reset_smoothing()
 
 	var transition := CanvasLayer.new()
@@ -39,8 +46,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_elapsed += delta
 	var camera := player.get_node("Camera2D") as Camera2D
-	var lead := clampf(player.velocity.x * 0.45, -22.0, 22.0)
-	camera.position.x = lerpf(camera.position.x, lead, 1.0 - exp(-4.0 * delta))
+	_update_fall_camera(camera, delta)
+	_meteor.update_fall(player.global_position, player.velocity, player.is_cave_meteor_falling())
 
 	var pulse := sin(_elapsed * 3.2)
 	var near_shard := 1.0 - smoothstep(40.0, 105.0, player.position.distance_to(_shard.position))
@@ -55,10 +62,25 @@ func _process(delta: float) -> void:
 	_lighting.set_shader_parameter("shard_energy", 0.0 if _merged else (0.43 + pulse * 0.05) * _shard.scale.x)
 
 
+func _update_fall_camera(camera: Camera2D, delta: float) -> void:
+	var sky_amount := 1.0 - smoothstep(-540.0, 95.0, player.position.y)
+	camera.zoom = Vector2.ONE * (lerpf(CAVE_ZOOM, METEOR_ZOOM, sky_amount) + _evolution_zoom)
+	var falling: bool = player.is_cave_meteor_falling()
+	var follow_speed := 24.0 if falling else 7.0
+	camera.position_smoothing_speed = lerpf(camera.position_smoothing_speed, follow_speed, 1.0 - exp(-8.0 * delta))
+	var lead := clampf(player.velocity.x * 0.45, -22.0, 22.0)
+	camera.position.x = lerpf(camera.position.x, lead, 1.0 - exp(-4.0 * delta))
+	var fall_speed := clampf(player.velocity.y / 520.0, 0.0, 1.0)
+	var vertical_lead := lerpf(19.0, 39.0, fall_speed) if falling else 0.0
+	camera.position.y = vertical_lead if delta == 0.0 else lerpf(camera.position.y, vertical_lead, 1.0 - exp(-6.0 * delta))
+	if delta == 0.0:
+		camera.position_smoothing_speed = follow_speed
+
+
 func _setup_parallax() -> void:
 	var darkness := Polygon2D.new()
 	darkness.polygon = PackedVector2Array([
-		Vector2(-600, -500), Vector2(1400, -500), Vector2(1400, 700), Vector2(-600, 700),
+		Vector2(-600, MeteorOpening.SKY_TOP), Vector2(1400, MeteorOpening.SKY_TOP), Vector2(1400, 700), Vector2(-600, 700),
 	])
 	darkness.color = Color.BLACK
 	darkness.z_index = -2
@@ -92,7 +114,11 @@ func _build_level() -> void:
 	_add_right_exit_glow()
 
 	spawn_player(FALL_START)
-	player.begin_cave_descent(dungeon_floor)
+	player.begin_cave_descent(dungeon_floor, METEOR_VELOCITY)
+	_meteor = MeteorOpening.new()
+	add_child(_meteor)
+	player.cave_meteor_impacted.connect(_meteor.stop_burning)
+	_meteor.update_fall(player.global_position, player.velocity, true)
 
 
 func _add_left_rock() -> void:
@@ -144,16 +170,22 @@ func _add_story_shard() -> void:
 	_shard_halo.material = glow_material
 	_shard.add_child(_shard_halo)
 
-	var shard := Polygon2D.new()
-	shard.polygon = PackedVector2Array([Vector2(0, -9), Vector2(6, 6), Vector2(-6, 6)])
-	shard.color = GOLD
-	shard.material = glow_material
-	_shard.add_child(shard)
-	var facet := Polygon2D.new()
-	facet.polygon = PackedVector2Array([Vector2(0, -7), Vector2(1, 4), Vector2(-4, 4)])
-	facet.color = Color(1, 0.93, 0.71)
-	facet.material = glow_material
-	_shard.add_child(facet)
+	var orb := Polygon2D.new()
+	var outline := PackedVector2Array()
+	for point in range(20):
+		outline.append(Vector2.RIGHT.rotated(TAU * point / 20.0) * 7.0)
+	orb.polygon = outline
+	orb.color = GOLD
+	orb.material = glow_material
+	_shard.add_child(orb)
+
+	var highlight := Polygon2D.new()
+	highlight.polygon = outline
+	highlight.position = Vector2(-1.5, -2.0)
+	highlight.scale = Vector2.ONE * 0.48
+	highlight.color = Color(1, 0.93, 0.71)
+	highlight.material = glow_material
+	_shard.add_child(highlight)
 
 	var motes := CPUParticles2D.new()
 	motes.amount = 3
@@ -223,7 +255,6 @@ func _add_right_exit_glow() -> void:
 	motes.z_index = 2
 	add_child(motes)
 
-	# Player-controlled exit trigger inside the hazy white right edge
 	var exit_area := Area2D.new()
 	exit_area.name = "RightExitTrigger"
 	exit_area.position = Vector2(615.0, 120.0)
@@ -261,31 +292,58 @@ func _on_shard_touched(body: Node2D) -> void:
 
 
 func _collect_shard() -> void:
-	player.begin_cave_collection()
+	var silhouette := ShaderMaterial.new()
+	silhouette.shader = EVOLUTION_SHADER
+	player.begin_cave_collection(silhouette)
 	SoundFX.play_shard()
-	var merge := create_tween().set_parallel()
+	var merge := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(self, "_evolution_zoom", 0.42, 0.85)
 	merge.tween_property(_shard, "global_position", player.global_position, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	merge.tween_property(_shard, "scale", Vector2.ONE * 0.15, 0.24)
 	await merge.finished
 	_merged = true
 	_shard.hide()
-
-	# Float gently and grow to Level 1 blob size, then return control to the player
-	player.awaken_from_cave_shard()
-	player.shake_camera(5.0)
-	var motes := VFXUtil.spawn_burst(self, player.global_position, GOLD, 18, 85.0)
+	var motes := VFXUtil.spawn_burst(self, player.global_position, GOLD, 8, 45.0)
 	motes.material = _shard_halo.material
-	motes.gravity = Vector2(0, -65)
+	motes.gravity = Vector2(0, -75)
+	var pulses := create_tween().set_trans(Tween.TRANS_SINE)
+	for hold in [0.08, 0.16, 0.28]:
+		pulses.tween_method(_set_evolution_glow.bind(silhouette), 0.25, 1.0, 0.20)
+		pulses.tween_callback(player.show_cave_evolution.bind(true))
+		pulses.tween_interval(hold)
+		pulses.tween_method(_set_evolution_glow.bind(silhouette), 1.0, 0.25, 0.17)
+		if hold < 0.28:
+			pulses.tween_callback(player.show_cave_evolution.bind(false))
+			pulses.tween_interval(0.12)
+	await pulses.finished
 
-	var start_y := player.global_position.y
-	var float_tw := create_tween().set_parallel()
-	float_tw.tween_property(self, "_light_surge", 1.0, 0.55).set_trans(Tween.TRANS_SINE)
-	float_tw.tween_property(player, "global_position:y", start_y - 24.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	await float_tw.finished
-
-	var settle_tw := create_tween()
-	settle_tw.tween_property(player, "global_position:y", start_y, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	await settle_tw.finished
-
-	player.set_cutscene_locked(false)
+	_expand_evolution_ring()
+	var reveal := create_tween().set_trans(Tween.TRANS_SINE)
+	reveal.tween_method(_set_evolution_glow.bind(silhouette), 0.25, 0.0, 0.22)
+	reveal.tween_property(self, "_evolution_zoom", 0.0, 0.45)
+	await reveal.finished
+	player.finish_cave_evolution()
 	GameState.show_message("Enter the white light on the right!")
+
+
+func _set_evolution_glow(amount: float, silhouette: ShaderMaterial) -> void:
+	silhouette.set_shader_parameter("silhouette", amount)
+	_light_surge = amount * 0.48
+
+
+func _expand_evolution_ring() -> void:
+	var ring := Line2D.new()
+	for point in range(32):
+		ring.add_point(Vector2.RIGHT.rotated(TAU * point / 32.0) * 12.0)
+	ring.closed = true
+	ring.width = 1.3
+	ring.default_color = GOLD
+	ring.antialiased = true
+	ring.material = _shard_halo.material
+	ring.z_index = 2
+	add_child(ring)
+	ring.global_position = player.global_position + Vector2.UP * 8.0
+	var ripple := ring.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	ripple.tween_property(ring, "scale", Vector2.ONE * 3.6, 0.55)
+	ripple.tween_property(ring, "modulate:a", 0.0, 0.55)
+	ripple.chain().tween_callback(ring.queue_free)

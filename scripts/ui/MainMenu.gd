@@ -1,33 +1,27 @@
 extends Control
 
-var _t: float = 0.0
-var _started: bool = false
+@onready var _title: Label = $Title
+@onready var _prompt: Label = $StartPrompt
 
-@onready var press_label: Label = $PressLabel
-@onready var title_label: Label = $TitleLabel
+var _starting := false
 
 
 func _ready() -> void:
-	press_label.modulate.a = 0.0
+	_title.modulate.a = 0.0
+	_prompt.modulate.a = 0.0
+
+	var reveal := create_tween().set_trans(Tween.TRANS_SINE)
+	reveal.tween_property(_title, "modulate:a", 1.0, 0.95).set_ease(Tween.EASE_OUT)
+	reveal.tween_property(_prompt, "modulate:a", 1.0, 0.55)
+	var blink := create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	blink.tween_interval(1.5)
+	blink.tween_property(_prompt, "modulate:a", 0.2, 1.35)
+	blink.tween_property(_prompt, "modulate:a", 1.0, 1.35)
 
 
-func _process(delta: float) -> void:
-	_t += delta
-	if _t > 0.25:
-		press_label.modulate.a = 0.45 + 0.5 * (0.5 + 0.5 * sin(_t * 3.2))
-	title_label.modulate = Color(1.0, 0.94 + sin(_t * 2.0) * 0.04, 0.72 + sin(_t * 2.0) * 0.08, 1.0)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if _started or _t < 0.25:
+func _input(event: InputEvent) -> void:
+	if _starting or not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		_begin()
-	elif event is InputEventMouseButton and event.pressed:
-		_begin()
-
-
-func _begin() -> void:
-	_started = true
-	SoundFX.play_portal()
+	_starting = true
+	get_viewport().set_input_as_handled()
 	GameState.start_new_game()

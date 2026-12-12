@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+signal cave_meteor_impacted
+
 const SPEED := 277.5
 const ACCEL := 2100.0
 const FRICTION := 2400.0
@@ -26,7 +28,9 @@ const TEX_IDLE_2 := preload("res://assets/sprites/player/idle_2.png")
 const TEX_DASH_0 := preload("res://assets/sprites/player/dash_0.png")
 const TEX_LIGHT_SWORD := preload("res://assets/sprites/props/light_sword.png")
 const CAVE_BLOB_ATLAS := preload("res://assets/sprites/player/cave_blob.png")
-const CAVE_CRAWL_SPEED := SPEED * 0.25
+const CAVE_CRAWL_SPEED := 69.375
+const CAVE_RECOVERY_DISTANCE := 90.0
+const DEEP_CAVE_SPRITE_SCALE := 2.0
 const CAVE_BLOB_FRAME_SIZE := 24
 const CAVE_BLOB_FOOT_OFFSET := 9.0
 const CAVE_FALL_GRAVITY := 625.0
@@ -62,6 +66,9 @@ var _cave_spin := 0.0
 var _cave_squash := 0.0
 var _cave_settle_left := 0.0
 var _cave_collecting := false
+var _cave_recovery_distance := 0.0
+var _cave_step_time := 0.0
+var _cave_step_direction := 0.0
 var _cave_flash := 0.0
 var _cave_glow: Sprite2D
 
@@ -173,11 +180,11 @@ func _setup_animations() -> void:
 	anim_sprite.play("idle")
 
 
-func begin_cave_descent(dungeon_floor: StaticBody2D) -> void:
+func begin_cave_descent(dungeon_floor: StaticBody2D, initial_velocity := Vector2(24.0, 0.0)) -> void:
 	blob_only_mode = true
 	_cave_descent_active = true
 	_cave_floor = dungeon_floor
-	velocity = Vector2(24.0, 0.0)
+	velocity = initial_velocity
 	_cave_spin = 3.2
 	air_jumps_left = 0
 	anim_sprite.hide()
@@ -209,7 +216,7 @@ func begin_cave_descent(dungeon_floor: StaticBody2D) -> void:
 	_cave_sprite.sprite_frames = frames
 	_cave_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_cave_sprite.material = unshaded
-	_cave_sprite.rotation_degrees = -18.0
+	_cave_sprite.rotation = Vector2.DOWN.angle_to(velocity)
 	visuals.add_child(_cave_sprite)
 	play_cave_pose(&"fall")
 
@@ -267,34 +274,74 @@ func _finish_cave_descent() -> void:
 	velocity = Vector2.ZERO
 	apply_floor_snap()
 	_cave_descent_active = false
+	_cave_recovery_distance = CAVE_RECOVERY_DISTANCE
 	_cave_sprite.rotation = 0.0
 	_set_cave_compression(0.0)
 	play_cave_pose(&"idle")
-	GameState.show_message("A/D Move · Space Jump")
+	GameState.show_message("A/D Move")
 
 
-func begin_cave_collection() -> void:
+func begin_cave_collection(silhouette: ShaderMaterial = null) -> void:
 	_cave_collecting = true
 	velocity = Vector2.ZERO
 	play_cave_pose(&"idle")
+	_set_cave_compression(0.0)
+	_cave_sprite.pause()
+	if silhouette:
+		_cave_sprite.material = silhouette
+		anim_sprite.material = silhouette
+	set_sprite_scale(DEEP_CAVE_SPRITE_SCALE)
+	anim_sprite.position.y = CAVE_BLOB_FOOT_OFFSET - 3.5
+	anim_sprite.flip_h = _cave_sprite.flip_h
+	anim_sprite.play(&"idle")
+	anim_sprite.set_frame_and_progress(0, 0.0)
+	anim_sprite.pause()
 
 
-func awaken_from_cave_shard() -> void:
+func show_cave_evolution(evolved: bool) -> void:
+	_cave_sprite.visible = not evolved
+	anim_sprite.visible = evolved
+
+
+func finish_cave_evolution() -> void:
 	_cave_collecting = false
 	blob_only_mode = false
 	sword_locked = true
-	_cutscene_locked = true
+	_cutscene_locked = false
 	if _cave_sprite:
 		_cave_sprite.hide()
 	if _cave_glow:
 		_cave_glow.hide()
 	point_light.show()
-	set_sprite_scale(2.0)
+	anim_sprite.material = null
+	set_sprite_scale(DEEP_CAVE_SPRITE_SCALE)
 	anim_sprite.visible = true
-	anim_sprite.play("move")
-	anim_sprite.scale = Vector2(0.8, 0.8)
-	var grow := create_tween()
-	grow.tween_property(anim_sprite, "scale", Vector2(_base_sprite_scale, _base_sprite_scale), 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	anim_sprite.play(&"idle")
+
+
+func _cave_recovery_speed(input_dir: float, delta: float) -> float:
+	var recovery := 1.0 - _cave_recovery_distance / CAVE_RECOVERY_DISTANCE
+	var direction := signf(input_dir)
+	if direction != _cave_step_direction:
+		_cave_step_time = 0.0
+		_cave_step_direction = direction
+	if is_zero_approx(input_dir):
+		_set_cave_compression(0.0)
+		return 0.0
+
+	var cycle := lerpf(0.62, 0.32, recovery)
+	var phase := _cave_step_time / cycle
+	_cave_step_time = fposmod(_cave_step_time + delta, cycle)
+	var push_end := lerpf(0.52, 0.9, recovery)
+	var push := 1.0 - smoothstep(push_end - 0.12, push_end, phase)
+	var effort := 1.0 - smoothstep(0.0, 1.0, recovery)
+	_set_cave_compression((1.0 - push) * effort * 0.24)
+	var speed := lerpf(0.25, 1.0, smoothstep(0.0, 1.0, recovery))
+	return input_dir * CAVE_CRAWL_SPEED * speed * lerpf(1.0, push, effort)
+
+
+func is_cave_meteor_falling() -> bool:
+	return _cave_descent_active and not _cave_hit_rock and _cave_settle_left <= 0.0
 
 
 func cave_glow_energy() -> float:
@@ -313,7 +360,10 @@ func _update_cave_descent(delta: float) -> void:
 		return
 
 	velocity.y = minf(MAX_FALL_SPEED, velocity.y + CAVE_FALL_GRAVITY * delta)
-	_cave_sprite.rotation += _cave_spin * delta
+	if _cave_hit_rock:
+		_cave_sprite.rotation += _cave_spin * delta
+	else:
+		_cave_sprite.rotation = Vector2.DOWN.angle_to(velocity) + sin(_pulse_t * 13.0) * 0.11
 	var supported := false
 	var time_left := delta
 	for sweep in range(3):
@@ -355,6 +405,7 @@ func _respond_to_cave_rock(normal: Vector2, impact_speed: float) -> void:
 	var surface_angle := tangent.angle()
 	if not _cave_hit_rock:
 		_cave_hit_rock = true
+		cave_meteor_impacted.emit()
 		_cave_squash = 0.31
 		_cave_sprite.rotation = surface_angle
 		_cave_spin = -5.6
@@ -469,7 +520,9 @@ func _physics_process(delta: float) -> void:
 
 		# Horizontal movement (briefly yield to knockback for crisp hit feel)
 		if knockback_timer <= 0.0:
-			if input_dir != 0.0:
+			if _cave_recovery_distance > 0.0 and is_on_floor():
+				velocity.x = _cave_recovery_speed(input_dir, delta)
+			elif input_dir != 0.0:
 				var movement_speed := CAVE_CRAWL_SPEED if blob_only_mode else SPEED
 				velocity.x = move_toward(velocity.x, input_dir * movement_speed, ACCEL * delta)
 			else:
@@ -497,7 +550,14 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_released("jump") and velocity.y < -120.0:
 			velocity.y *= 0.5
 
+	var starting_x := global_position.x
+	var recovering_on_floor := _cave_recovery_distance > 0.0 and is_on_floor()
 	move_and_slide()
+	if recovering_on_floor and is_on_floor() and input_dir != 0.0:
+		var distance := maxf(0.0, (global_position.x - starting_x) * signf(input_dir))
+		_cave_recovery_distance = maxf(0.0, _cave_recovery_distance - distance)
+		if _cave_recovery_distance == 0.0:
+			_set_cave_compression(0.0)
 	_update_visuals(delta)
 
 
