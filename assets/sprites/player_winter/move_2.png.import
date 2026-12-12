@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cpdiggcihhcmp"
-path="res://.godot/imported/idle_1.png-ae5f37288ee21c27cc4636bb310a1ccf.ctex"
+uid="uid://ceclyir5blxss"
+path="res://.godot/imported/move_2.png-e411d25dc439267a0454ff742c7cc647.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/player_winter/idle_1.png"
-dest_files=["res://.godot/imported/idle_1.png-ae5f37288ee21c27cc4636bb310a1ccf.ctex"]
+source_file="res://assets/sprites/player_winter/move_2.png"
+dest_files=["res://.godot/imported/move_2.png-e411d25dc439267a0454ff742c7cc647.ctex"]
 
 [params]
 

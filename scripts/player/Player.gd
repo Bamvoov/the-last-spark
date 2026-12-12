@@ -26,12 +26,11 @@ const TEX_IDLE_0 := preload("res://assets/sprites/player/idle_0.png")
 const TEX_IDLE_1 := preload("res://assets/sprites/player/idle_1.png")
 const TEX_IDLE_2 := preload("res://assets/sprites/player/idle_2.png")
 const TEX_DASH_0 := preload("res://assets/sprites/player/dash_0.png")
-const TEX_WINTER_IDLE_0 := preload("res://assets/sprites/player_winter/idle_0.png")
-const TEX_WINTER_IDLE_1 := preload("res://assets/sprites/player_winter/idle_1.png")
-const TEX_WINTER_IDLE_2 := preload("res://assets/sprites/player_winter/idle_2.png")
-const TEX_WINTER_MOVE_0 := preload("res://assets/sprites/player_winter/move_0.png")
-const TEX_WINTER_JUMP_0 := preload("res://assets/sprites/player_winter/jump_0.png")
-const TEX_WINTER_DASH_0 := preload("res://assets/sprites/player_winter/dash_0.png")
+const TEX_WINTER_IDLE := preload("res://assets/sprites/player_winter/idle.png")
+const TEX_WINTER_MOVE_1 := preload("res://assets/sprites/player_winter/move_1.png")
+const TEX_WINTER_MOVE_2 := preload("res://assets/sprites/player_winter/move_2.png")
+const TEX_WINTER_JUMP := preload("res://assets/sprites/player_winter/jump.png")
+const TEX_WINTER_DASH := preload("res://assets/sprites/player_winter/dash.png")
 const TEX_LIGHT_SWORD := preload("res://assets/sprites/props/light_sword.png")
 const CAVE_BLOB_ATLAS := preload("res://assets/sprites/player/cave_blob.png")
 const CAVE_CRAWL_SPEED := 69.375
@@ -96,6 +95,7 @@ var _pull_locked: bool = false
 var _cutscene_locked: bool = false
 var dead: bool = false
 
+var headwind_scale := 1.0
 var _shake_amount: float = 0.0
 var _pulse_t: float = 0.0
 var _base_sprite_scale: float = 1.75
@@ -153,28 +153,25 @@ func _setup_animations() -> void:
 	sf.add_frame("dash", TEX_DASH_0)
 
 	sf.add_animation("winter_idle")
-	sf.set_animation_speed("winter_idle", 7.0)
-	sf.set_animation_loop("winter_idle", true)
-	sf.add_frame("winter_idle", TEX_WINTER_IDLE_0)
-	sf.add_frame("winter_idle", TEX_WINTER_IDLE_1)
-	sf.add_frame("winter_idle", TEX_WINTER_IDLE_2)
-	sf.add_frame("winter_idle", TEX_WINTER_IDLE_1)
+	sf.set_animation_speed("winter_idle", 1.0)
+	sf.set_animation_loop("winter_idle", false)
+	sf.add_frame("winter_idle", TEX_WINTER_IDLE)
 
 	sf.add_animation("winter_move")
-	sf.set_animation_speed("winter_move", 11.0)
+	sf.set_animation_speed("winter_move", 10.0)
 	sf.set_animation_loop("winter_move", true)
-	sf.add_frame("winter_move", TEX_WINTER_MOVE_0)
-	sf.add_frame("winter_move", TEX_WINTER_IDLE_0)
+	sf.add_frame("winter_move", TEX_WINTER_MOVE_1)
+	sf.add_frame("winter_move", TEX_WINTER_MOVE_2)
 
 	sf.add_animation("winter_jump")
 	sf.set_animation_speed("winter_jump", 8.0)
 	sf.set_animation_loop("winter_jump", true)
-	sf.add_frame("winter_jump", TEX_WINTER_JUMP_0)
+	sf.add_frame("winter_jump", TEX_WINTER_JUMP)
 
 	sf.add_animation("winter_dash")
 	sf.set_animation_speed("winter_dash", 12.0)
 	sf.set_animation_loop("winter_dash", true)
-	sf.add_frame("winter_dash", TEX_WINTER_DASH_0)
+	sf.add_frame("winter_dash", TEX_WINTER_DASH)
 
 	sf.add_animation("blob_fall")
 	sf.set_animation_speed("blob_fall", 8.0)
@@ -532,7 +529,7 @@ func _physics_process(delta: float) -> void:
 		_do_long_attack()
 
 	if is_dashing:
-		velocity.x = facing * DASH_SPEED
+		velocity.x = facing * DASH_SPEED * (headwind_scale if facing > 0 else 1.0)
 		velocity.y = 0.0
 		dash_timer -= delta
 		if dash_timer <= 0.0:
@@ -554,6 +551,8 @@ func _physics_process(delta: float) -> void:
 				velocity.x = _cave_recovery_speed(input_dir, delta)
 			elif input_dir != 0.0:
 				var movement_speed := CAVE_CRAWL_SPEED if blob_only_mode else SPEED
+				if input_dir > 0:
+					movement_speed *= headwind_scale
 				velocity.x = move_toward(velocity.x, input_dir * movement_speed, ACCEL * delta)
 			else:
 				velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
@@ -633,14 +632,15 @@ func _update_visuals(delta: float) -> void:
 	else:
 		_update_standard_sprite(delta)
 
-	point_light.texture_scale = 1.65 if blob_only_mode else 1.45
-	point_light.energy = (1.55 if blob_only_mode else 1.45) + sin(_pulse_t * 4.0) * 0.12
+	var winter_active := GameState.has_winter_form and not blob_only_mode
+	point_light.texture_scale = 1.65 if blob_only_mode else (1.15 if winter_active else 1.45)
+	point_light.energy = (1.55 if blob_only_mode else (0.75 if winter_active else 1.25)) + sin(_pulse_t * 4.0) * 0.08
 	if _glow_halo:
 		_glow_halo.visible = not blob_only_mode
-		var hs := (_base_sprite_scale / 1.75) * (0.95 + sin(_pulse_t * 3.8) * 0.07)
+		var hs := (_base_sprite_scale / 1.75) * (0.78 if winter_active else 0.95) * (1.0 + sin(_pulse_t * 3.8) * 0.05)
 		_glow_halo.scale = Vector2(hs, hs)
 		_glow_halo.position = Vector2(0.0, _base_sprite_y)
-		_glow_halo.modulate.a = 0.72 + sin(_pulse_t * 4.5) * 0.12
+		_glow_halo.modulate.a = (0.26 if winter_active else 0.52) + sin(_pulse_t * 4.5) * 0.06
 	visuals.modulate.a = 0.45 if invuln_timer > 0.0 and int(_pulse_t * 24.0) % 2 == 0 else 1.0
 
 	if _sword_sprite:
@@ -663,36 +663,41 @@ func _update_visuals(delta: float) -> void:
 
 func _update_standard_sprite(delta: float) -> void:
 	anim_sprite.visible = true
+	anim_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	anim_sprite.flip_h = facing < 0
 	var winter := GameState.has_winter_form
+	var target_scale := _base_sprite_scale * (0.65 if winter else 1.0)
+	var sprite_y := _base_sprite_y - (2.5 if winter else 0.0)
 	if is_dashing:
 		var dash_anim := "winter_dash" if winter else "dash"
 		if anim_sprite.animation != dash_anim:
 			anim_sprite.play(dash_anim)
 		anim_sprite.rotation += 14.0 * delta
-		anim_sprite.position = Vector2(0.0, _base_sprite_y)
+		anim_sprite.position = Vector2(0.0, sprite_y)
+		anim_sprite.scale = Vector2(target_scale, target_scale)
 	elif winter and not is_on_floor():
 		if anim_sprite.animation != "winter_jump":
 			anim_sprite.play("winter_jump")
-		anim_sprite.rotation = lerpf(anim_sprite.rotation, facing * 0.1, 16.0 * delta)
-		anim_sprite.position = Vector2(0.0, _base_sprite_y)
+		anim_sprite.rotation = 0.0
+		anim_sprite.position = Vector2(0.0, roundf(sprite_y))
 		if not _cutscene_locked:
-			anim_sprite.scale = Vector2(_base_sprite_scale, _base_sprite_scale)
+			anim_sprite.scale = Vector2(target_scale, target_scale)
 	elif _cutscene_locked or absf(velocity.x) > 15.0 or not is_on_floor():
 		var move_anim := "winter_move" if winter else "move"
 		if anim_sprite.animation != move_anim:
 			anim_sprite.play(move_anim)
-		anim_sprite.rotation = lerpf(anim_sprite.rotation, facing * 0.16, 16.0 * delta)
-		anim_sprite.position.y = _base_sprite_y + (sin(_pulse_t * 16.0) * 1.5 if is_on_floor() else 0.0)
+		anim_sprite.rotation = 0.0 if winter else lerpf(anim_sprite.rotation, facing * 0.16, 16.0 * delta)
+		var bob := (sin(_pulse_t * 16.0) * 1.5 if is_on_floor() else 0.0)
+		anim_sprite.position.y = roundf(sprite_y + bob) if winter else (sprite_y + bob)
 		if not _cutscene_locked:
-			anim_sprite.scale = Vector2(_base_sprite_scale, _base_sprite_scale)
+			anim_sprite.scale = Vector2(target_scale, target_scale)
 	else:
 		var idle_anim := "winter_idle" if winter else "idle"
 		if anim_sprite.animation != idle_anim:
 			anim_sprite.play(idle_anim)
-		anim_sprite.rotation = lerpf(anim_sprite.rotation, 0.0, 16.0 * delta)
-		anim_sprite.position = Vector2(0.0, _base_sprite_y)
-		anim_sprite.scale = Vector2(_base_sprite_scale, _base_sprite_scale)
+		anim_sprite.rotation = 0.0 if winter else lerpf(anim_sprite.rotation, 0.0, 16.0 * delta)
+		anim_sprite.position = Vector2(0.0, roundf(sprite_y) if winter else sprite_y)
+		anim_sprite.scale = Vector2(target_scale, target_scale)
 
 
 func _start_dash(input_dir: float) -> void:

@@ -24,3 +24,7 @@ res://scripts/entities/BossSpider.gd
 res://scripts/entities/SunShard.gd
 res://scripts/levels/IntroPrequel.gd
 res://scripts/entities/PurpleMeteor.gd
+res://scripts/levels/VineBarrier.gd
+res://scripts/levels/FrozenPassage.gd
+res://scripts/entities/Meteoroid.gd
+res://scripts/entities/SnowyFlipPlatform.gd

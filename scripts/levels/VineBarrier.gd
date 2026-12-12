@@ -5,7 +5,10 @@ const WIDTH := 30.0
 const BARK := Color("51412f")
 const MOSS := Color("647443")
 const GOLD := Color("ffdc76")
-var _opening := false
+const LightSlash := preload("res://scripts/player/LightSlash.gd")
+
+var _breaking := false
+var _cut_height := 0.0
 var _progress := 0.0
 var _shape := CollisionShape2D.new()
 
@@ -20,35 +23,43 @@ func _ready() -> void:
 	add_child(_shape)
 	z_index = 1
 
+	var sensor := Area2D.new()
+	sensor.collision_layer = 0
+	sensor.collision_mask = 8
+	sensor.add_child(_shape.duplicate())
+	sensor.area_entered.connect(_on_attack)
+	add_child(sensor)
 
-func open() -> void:
-	if _opening:
+
+func _on_attack(attack: Area2D) -> void:
+	if _breaking or not GameState.has_light_strike or not attack is LightSlash:
 		return
-	_opening = true
-	var release := create_tween()
-	release.tween_method(_retract, 0.0, 1.0, 1.45).set_trans(Tween.TRANS_SINE)
-	await release.finished
+	_breaking = true
+	_cut_height = clampf(-to_local(attack.global_position).y, 0.0, HEIGHT)
 	_shape.set_deferred("disabled", true)
-	queue_free()
+	SoundFX.play_hit()
+	VFXUtil.spawn_burst(get_parent(), to_global(Vector2(0, -_cut_height)), GOLD, 22, 125.0)
+	var burst := create_tween()
+	burst.tween_method(_break_apart, 0.0, 1.0, 0.62)
+	burst.tween_callback(queue_free)
 
 
-func _retract(progress: float) -> void:
+func _break_apart(progress: float) -> void:
 	_progress = progress
-	var height := HEIGHT * (1.0 - smoothstep(0.28, 1.0, progress))
-	_shape.shape.size.y = maxf(1.0, height)
-	_shape.position.y = -height * 0.5
 	queue_redraw()
 
 
 func _draw() -> void:
-	var height := HEIGHT * (1.0 - smoothstep(0.28, 1.0, _progress))
-	var offset := HEIGHT - height
-	for i in range(0, int(height), 3):
-		var y := i + offset
+	for i in range(0, int(HEIGHT), 3):
+		var y := float(i)
 		var center := roundf(3.0 * sin(y * 0.047))
 		var heat := 0.0
-		if _opening:
-			heat = smoothstep(0.0, 0.13, _progress - 0.26 * (1.0 - y / HEIGHT))
+		if _breaking:
+			var age := _progress - absf(y - _cut_height) / HEIGHT * 0.52
+			if age > 0.18 + (i % 13) * 0.005:
+				continue
+			heat = smoothstep(0.0, 0.09, age)
+			center += roundf(sin(floorf(y / 12.0) * 7.3) * heat * heat * 16.0)
 		draw_rect(Rect2(center - 14, -i - 3, 28, 4), Color("211c1a"))
 		for strand in 3:
 			var phase := y * 0.076 + strand * TAU / 3.0
@@ -60,13 +71,13 @@ func _draw() -> void:
 		if int(y / 3) % 7 == 0:
 			var side := 1 if int(y / 3) % 2 == 0 else -1
 			_leaf(Vector2(center + side * 12, -i), side, MOSS.lerp(GOLD, heat))
-	if _opening:
+	if _breaking:
 		for i in 32:
 			var t := clampf((_progress - 0.12 - (i % 6) * 0.075) * 2.0, 0.0, 1.0)
 			if t <= 0.0 or t >= 1.0:
 				continue
 			var side := 1 if i % 2 == 0 else -1
-			var pos := Vector2(side * (13 + t * (17 + i % 24)), -(i * 83 % 650) + t * t * 72)
+			var pos := Vector2(side * (13 + t * (17 + i % 24)), -_cut_height + (i * 83 % 154) - 88 + t * t * 72)
 			_leaf(pos.round(), side, Color(MOSS, 1.0 - t))
 			draw_rect(Rect2(pos + Vector2(4, -9), Vector2(2, 2)), Color(GOLD, 1.0 - t))
 

@@ -63,7 +63,7 @@ func _on_body_entered(body: Node2D) -> void:
 	if not body.is_in_group("player"):
 		return
 	if _is_unlocked():
-		GameState.advance_level()
+		GameState.advance_level.call_deferred()
 	elif _cooldown_msg <= 0.0:
 		_cooldown_msg = 1.5
 		if requires_boss and not _boss_done:

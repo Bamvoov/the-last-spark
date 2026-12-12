@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cf47eorojf4jl"
-path="res://.godot/imported/winter-sprite.png-7f6140c4e81103b3f8890864f3399ceb.ctex"
+uid="uid://ce2ssm71edw8g"
+path="res://.godot/imported/jump.png-a8b39268f4c60e6acb47ce9b0d1c65f3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://winter-sprite.png"
-dest_files=["res://.godot/imported/winter-sprite.png-7f6140c4e81103b3f8890864f3399ceb.ctex"]
+source_file="res://assets/sprites/player_winter/jump.png"
+dest_files=["res://.godot/imported/jump.png-a8b39268f4c60e6acb47ce9b0d1c65f3.ctex"]
 
 [params]
 

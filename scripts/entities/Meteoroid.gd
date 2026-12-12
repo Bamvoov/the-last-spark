@@ -13,6 +13,7 @@ const REGIONS := {
 @export var floor_y: float = 308.0
 @export var damage: int = 1
 @export var speed: float = 285.0
+@export var intense: bool = false
 
 @onready var anim: AnimatedSprite2D = $AnimatedSprite2D
 @onready var light: PointLight2D = $PointLight2D
@@ -123,10 +124,14 @@ func _draw() -> void:
 		return
 	# Subtle pulsing purple trajectory line & ground warning reticle
 	var to_land := _landing_pos - global_position
-	var pulse := 0.45 + 0.35 * sin(_t * 14.0)
-	draw_line(Vector2.ZERO, to_land, Color(0.85, 0.35, 1.0, 0.24 * pulse), 1.4, true)
-	draw_circle(to_land, 8.0 + sin(_t * 14.0) * 2.0, Color(0.88, 0.35, 1.0, 0.35 * pulse))
-	draw_arc(to_land, 11.0, 0.0, TAU, 16, Color(1.0, 0.55, 1.0, 0.65 * pulse), 1.5, true)
+	var pulse_rate := 22.0 if intense else 14.0
+	var pulse := (0.65 if intense else 0.45) + 0.35 * sin(_t * pulse_rate)
+	var line_col := Color(1.0, 0.48, 1.0, 0.36 * pulse) if intense else Color(0.85, 0.35, 1.0, 0.24 * pulse)
+	var fill_col := Color(1.0, 0.42, 1.0, 0.50 * pulse) if intense else Color(0.88, 0.35, 1.0, 0.35 * pulse)
+	var ring_col := Color(1.0, 0.72, 1.0, 0.85 * pulse) if intense else Color(1.0, 0.55, 1.0, 0.65 * pulse)
+	draw_line(Vector2.ZERO, to_land, line_col, 1.8 if intense else 1.4, true)
+	draw_circle(to_land, (9.5 if intense else 8.0) + sin(_t * pulse_rate) * 2.2, fill_col)
+	draw_arc(to_land, 12.5 if intense else 11.0, 0.0, TAU, 16, ring_col, 1.8 if intense else 1.5, true)
 
 
 func _on_body_entered(body: Node2D) -> void:
@@ -150,9 +155,9 @@ func _impact(on_ground: bool) -> void:
 	if on_ground:
 		var player := get_tree().get_first_node_in_group("player")
 		if player and player.has_method("shake_camera"):
-			player.shake_camera(3.0)
+			player.shake_camera(5.2 if intense else 3.0)
 	if get_parent():
-		VFXUtil.spawn_burst(get_parent(), global_position, Color(0.9, 0.32, 1.0), 14, 120.0)
+		VFXUtil.spawn_burst(get_parent(), global_position, Color(0.95, 0.42, 1.0) if intense else Color(0.9, 0.32, 1.0), 24 if intense else 14, 165.0 if intense else 120.0)
 	anim.offset = Vector2(0.0, -44.0)
 	anim.play("impact")
 	var tw := create_tween()

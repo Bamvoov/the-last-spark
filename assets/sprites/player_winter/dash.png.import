@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djembid6l6g2"
-path="res://.godot/imported/dash_0.png-8bab6f9f6f058f77969427c41c56bc9d.ctex"
+uid="uid://o7shtasjctkk"
+path="res://.godot/imported/dash.png-ad8b955058e4e73d51ab2c976eb2f162.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/player_winter/dash_0.png"
-dest_files=["res://.godot/imported/dash_0.png-8bab6f9f6f058f77969427c41c56bc9d.ctex"]
+source_file="res://assets/sprites/player_winter/dash.png"
+dest_files=["res://.godot/imported/dash.png-ad8b955058e4e73d51ab2c976eb2f162.ctex"]
 
 [params]
 

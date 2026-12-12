@@ -7,6 +7,7 @@ const BossSpiderScene := preload("res://scenes/entities/BossSpider.tscn")
 const MOUNTAIN_TEX := preload("res://assets/sprites/props/mountain_level1.png")
 const GREYSCALE_SHADER := preload("res://shaders/greyscale.gdshader")
 
+var _passage_gate: StaticBody2D
 var _bg_mod: CanvasModulate
 var _level_mod: CanvasModulate
 var _forest_mat: ShaderMaterial
@@ -16,7 +17,7 @@ var _light_restored: bool = false
 func _ready() -> void:
 	super._ready()
 	if player:
-		player.set_camera_limits(0, -300, level_width, level_height)
+		player.set_camera_limits(0, -300, 2200, level_height)
 	for child in get_children():
 		if child is CanvasModulate:
 			_level_mod = child
@@ -79,7 +80,7 @@ func _setup_parallax() -> void:
 
 func _build_level() -> void:
 	level_index = 1
-	level_width = 2200
+	level_width = 3440
 	level_height = 360
 
 	# Boundary walls and solid ground aligned with the grass turf in Forest scene stage 1 final.png
@@ -102,11 +103,13 @@ func _build_level() -> void:
 	boss_spider.floor_y = 308.0
 	add_child(boss_spider)
 
+	_passage_gate = add_solid_block(2200, -320, 32, 720, null, null)
 	_add_right_exit_glow()
 	var ex := LevelExitScene.instantiate()
 	ex.invisible_portal = true
 	ex.portal_height = 680.0
-	ex.position = Vector2(2160, 120)
+	ex.requires_boss = true
+	ex.position = Vector2(3400, 120)
 	add_child(ex)
 
 	spawn_player(Vector2(72, 296))
@@ -167,43 +170,91 @@ func _build_mountain(base_center: Vector2, s: float) -> void:
 	base_mist.z_index = 0
 	world_node.add_child(base_mist)
 
-	# Generous, evenly-spaced climb ledges (<=48px vertical step) & wide spider platforms
-	var ledges := [
-		[-12.0, 188.0, 130.0], # 0: Bottom-left base shelf
-		[6.0, 170.0, 48.0],    # 1: Left-base rock step
-		[44.0, 152.0, 52.0],   # 2: Lower-left step
-		[76.0, 134.0, 96.0],   # 3: Lower-right spider platform (wide)
-		[72.0, 114.0, 52.0],   # 4: Mid-right diagonal step
-		[46.0, 98.0, 52.0],    # 5: Mid-center diagonal step
-		[10.0, 86.0, 88.0],    # 6: Mid-left spider platform (wide)
-		[56.0, 68.0, 48.0],    # 7: Center rock step
-		[22.0, 58.0, 48.0],    # 8: Left-upper rock step
-		[78.0, 46.0, 74.0],    # 9: Upper-right spider platform (wide)
-		[58.0, 26.0, 46.0],    # 10: Pre-summit step
-		[46.0, 7.0, 82.0],     # 11: Summit plateau
+	# Each segment follows the front edge of a shelf in mountain_level1.png,
+	# in texture pixels. Keep one continuous surface across each broad shelf.
+	var shelves: Array[Vector4] = [
+		Vector4(0, 189, 115, 191),   # Base shelf
+		Vector4(10, 154, 29, 155),   # Small shelf on the left face
+		Vector4(50, 155, 77, 152),   # Step below the first spider
+		Vector4(80, 136, 161, 133),  # Lower-right spider shelf
+		Vector4(94, 114, 109, 111),  # Lower diagonal step
+		Vector4(86, 106, 100, 104),  # Upper diagonal step
+		Vector4(24, 88, 86, 94),    # Mid-left spider shelf
+		Vector4(34, 59, 54, 60),    # Left spur
+		Vector4(74, 67, 94, 64),    # Step below the upper-right shelf
+		Vector4(90, 52, 133, 45),   # Upper-right spider shelf
+		Vector4(44, 38, 63, 39),    # Small shelf below the summit
+		Vector4(53, 9, 117, 8),     # Summit
 	]
-	for l in ledges:
-		add_one_way_platform(top_left.x + l[0] * s, top_left.y + l[1] * s, l[2] * s, null)
+	var summit: Vector4 = shelves.back()
+	var extra_steps: Array[Vector4] = [
+		Vector4(27, 173, 57, 173),
+		Vector4(74, 172, 103, 172),
+		Vector4(59, 120, 85, 120),
+		Vector4(48, 76, 72, 76),
+		Vector4(66, 28, 100, 28),
+	]
+	# Draw the extended spurs and new steps from the same edges used for physics.
+	for step in [shelves[1], shelves[7], shelves[10]]:
+		_add_rock_step(m_spr, step)
+	for step in extra_steps:
+		_add_rock_step(m_spr, step)
+	shelves.append_array(extra_steps)
 
-	# Spiders drop on white web strings onto the main cliff platforms
+	var terrain := StaticBody2D.new()
+	terrain.name = "MountainShelves"
+	terrain.collision_layer = 1
+	terrain.collision_mask = 0
+	terrain.position = top_left
+	world_node.add_child(terrain)
+	for shelf in shelves:
+		var left := Vector2(shelf.x, shelf.y) * s
+		var right := Vector2(shelf.z, shelf.w) * s
+		var edge := right - left
+		var platform := CollisionShape2D.new()
+		var rect := RectangleShape2D.new()
+		const THICKNESS := 8.0
+		rect.size = Vector2(edge.length(), THICKNESS)
+		platform.shape = rect
+		platform.one_way_collision = true
+		platform.rotation = edge.angle()
+		platform.position = (left + right) * 0.5 + Vector2.DOWN.rotated(platform.rotation) * THICKNESS * 0.5
+		terrain.add_child(platform)
+
+	# Leave room for the spider's body at both ends of its shelf.
 	for idx in [3, 6, 9]:
-		var l: Array = ledges[idx]
-		var lx0: float = top_left.x + float(l[0]) * s + 14.0
-		var lx1: float = top_left.x + (float(l[0]) + float(l[2])) * s - 14.0
-		var ly: float = top_left.y + float(l[1]) * s - 2.0
-		_add_spider(Vector2((lx0 + lx1) * 0.5, ly), lx0, lx1, true)
+		var shelf := shelves[idx]
+		var center := Vector2((shelf.x + shelf.z) * 0.5, (shelf.y + shelf.w) * 0.5)
+		_add_spider(top_left + center * s - Vector2(0, 2),
+			top_left.x + shelf.x * s + 14.0, top_left.x + shelf.z * s - 14.0, true)
 
-	# Place light_sword_pedestal (SwordInRock) at the summit of the mountain
+	const SWORD_X := 85.0
+	var sword_y := lerpf(summit.y, summit.w, inverse_lerp(summit.x, summit.z, SWORD_X))
 	var sword := SwordInRockScene.instantiate()
-	sword.position = Vector2(top_left.x + 85.0 * s, top_left.y + 7.0 * s)
+	sword.position = top_left + Vector2(SWORD_X, sword_y) * s
 	add_child(sword)
 
-	if not GameState.has_light_sword:
-		var vines := VineBarrier.new()
-		vines.name = "VineBarrier"
-		vines.position = Vector2(top_left.x + mw + 22.0, 308.0)
-		world_node.add_child(vines)
-		sword.extracted.connect(vines.open, CONNECT_ONE_SHOT)
+	var vines := VineBarrier.new()
+	vines.name = "VineBarrier"
+	vines.position = Vector2(top_left.x + mw + 22.0, 308.0)
+	world_node.add_child(vines)
+
+
+
+func _add_rock_step(mountain: Sprite2D, edge: Vector4) -> void:
+	# Reuse the lip and shaded underside of the lower spider shelf.
+	var lip := Sprite2D.new()
+	lip.texture = MOUNTAIN_TEX
+	lip.region_enabled = true
+	lip.region_rect = Rect2(99, 132, 28, 10)
+	lip.centered = false
+	lip.offset = Vector2(0, -3)
+	var span := Vector2(edge.z - edge.x, edge.w - edge.y)
+	lip.position = Vector2(edge.x, edge.y)
+	lip.rotation = span.angle()
+	lip.scale.x = span.length() / lip.region_rect.size.x
+	lip.use_parent_material = true
+	mountain.add_child(lip)
 
 
 func _add_right_exit_glow() -> void:
@@ -229,7 +280,7 @@ func _add_right_exit_glow() -> void:
 	var edge_glow := TextureRect.new()
 	edge_glow.name = "RightExitGlow"
 	edge_glow.texture = tex
-	edge_glow.position = Vector2(1940.0, -320.0)
+	edge_glow.position = Vector2(3180.0, -320.0)
 	edge_glow.size = Vector2(260.0, 720.0)
 	edge_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	edge_glow.material = unshaded
@@ -237,14 +288,14 @@ func _add_right_exit_glow() -> void:
 	add_child(edge_glow)
 
 	var exit_light := PointLight2D.new()
-	exit_light.position = Vector2(2140.0, 220.0)
+	exit_light.position = Vector2(3380.0, 220.0)
 	exit_light.texture = VFXUtil.make_radial_texture(256, Color(1.0, 1.0, 1.0, 1.0), Color(1.0, 1.0, 1.0, 0.0))
 	exit_light.texture_scale = 2.0
 	exit_light.energy = 1.4
 	add_child(exit_light)
 
 	var motes := CPUParticles2D.new()
-	motes.position = Vector2(2120.0, 160.0)
+	motes.position = Vector2(3360.0, 160.0)
 	motes.amount = 18
 	motes.lifetime = 2.0
 	motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
@@ -339,6 +390,12 @@ func _run_restore_cutscene() -> void:
 	flash_layer.queue_free()
 	swirl.queue_free()
 	player.set_cutscene_locked(false)
+	_passage_gate.queue_free()
+	player.set_camera_limits(0, -300, level_width, level_height)
+	var passage := preload("res://scripts/levels/FrozenPassage.gd").new()
+	passage.player = player
+	add_child(passage)
+	move_child(passage, get_node("HUD").get_index())
 
 
 func _restore_normal_forest() -> void:

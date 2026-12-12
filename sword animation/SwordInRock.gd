@@ -81,7 +81,8 @@ func _process(delta: float) -> void:
 			if _idle_since_pull > 0.35:
 				pull_progress = maxf(0.0, pull_progress - delta * 0.24)
 				if pull_progress <= 0.01:
-					_player.set_pull_locked(false)
+					if _player != null and is_instance_valid(_player):
+						_player.set_pull_locked(false)
 					state = PullState.FAILED_ONCE
 		else:
 			_idle_since_pull = 0.0
@@ -220,6 +221,6 @@ func _on_body_entered(body: Node2D) -> void:
 
 func _on_body_exited(body: Node2D) -> void:
 	if body == _player:
-		if _player and state == PullState.PULLING:
+		if _player and is_instance_valid(_player) and state == PullState.PULLING:
 			_player.set_pull_locked(false)
 		_player = null
