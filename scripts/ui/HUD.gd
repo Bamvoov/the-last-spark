@@ -59,7 +59,8 @@ func _refresh() -> void:
 	var is_intro := GameState.current_level_index == 0
 	$MarginContainer.visible = not is_intro
 	energy_bar.visible = not is_intro
-	shard_label.visible = not is_intro
+	shard_label.visible = not is_intro and GameState.current_level_index != 2
+	$MarginContainer/TopRow/RightBox/ControlsHint.visible = GameState.current_level_index != 2
 	$MarginContainer/TopRow/RightBox/ControlsHint.text = (
 		"A/D Move | R Retry"
 		if is_intro

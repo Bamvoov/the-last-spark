@@ -35,6 +35,7 @@ var hp: int = 5
 var max_energy: float = 100.0
 var energy: float = 100.0
 
+var has_soul_beam := false
 var has_light_sword: bool = false
 var has_light_strike: bool = false
 var has_winter_form: bool = false
@@ -42,6 +43,7 @@ var boss_active: bool = false
 
 
 func start_new_game() -> void:
+	has_soul_beam = false
 	current_level_index = 0
 	level_shards = 0
 	total_shards = 0
@@ -58,6 +60,8 @@ func start_new_game() -> void:
 func load_level(index: int) -> void:
 	current_level_index = clampi(index, 0, LEVEL_PATHS.size() - 1)
 	level_shards = 0
+	if current_level_index <= 2:
+		has_soul_beam = false
 	hp = max_hp
 	energy = max_energy
 	has_light_sword = false

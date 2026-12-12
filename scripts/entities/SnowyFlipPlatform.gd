@@ -1,5 +1,7 @@
 extends AnimatableBody2D
 
+const MountainSound := preload("res://scripts/levels/MountainSound.gd")
+
 @export var width: float = 122.0
 @export var flip_delay: float = 2.0
 @export var shake_amplitude: float = 4.2
@@ -188,7 +190,7 @@ func _physics_process(delta: float) -> void:
 			global_position.x = wrap_right_x
 			_reset_platform_state()
 
-	if _flipped or _flipping:
+	if not _moving_active or _flipped or _flipping:
 		return
 
 	var standing := _players_on_top > 0
@@ -234,7 +236,7 @@ func _trigger_flip() -> void:
 	_pivot.position = Vector2(width * 0.5, 6.0)
 	_pivot.modulate = Color.WHITE
 	_col_shape.set_deferred("disabled", true)
-	SoundFX.play_hit()
+	MountainSound.play(get_parent(), MountainSound.FRACTURE, -14, global_position.x, 1.25)
 
 	var tw := create_tween()
 	tw.tween_property(_pivot, "rotation", PI, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

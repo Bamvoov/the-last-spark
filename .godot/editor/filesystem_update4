@@ -28,3 +28,4 @@ res://scripts/levels/VineBarrier.gd
 res://scripts/levels/FrozenPassage.gd
 res://scripts/entities/Meteoroid.gd
 res://scripts/entities/SnowyFlipPlatform.gd
+res://scripts/player/LightBolt.gd

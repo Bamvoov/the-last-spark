@@ -4,7 +4,10 @@ var player: CharacterBody2D
 var continuous_storm := false
 var ground_y := 308.0
 var weather := Node2D.new()
-var cavern := Node2D.new()
+var cavern: Node2D
+var wind_factor := 1.0
+var snow_factor := 1.0
+var blast := 0.0
 var wind := AudioStreamPlayer.new()
 var hail := AudioStreamPlayer.new()
 var fog := NoiseTexture2D.new()
@@ -18,6 +21,7 @@ var elapsed := 0.0
 func _ready() -> void:
 	if not continuous_storm:
 		# Bring the next cave's silhouettes in behind the player during the whiteout.
+		cavern = Node2D.new()
 		cavern.z_index = -1
 		add_child(cavern)
 		for texture in [preload("res://Final environment stage 2.png"),
@@ -57,8 +61,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if continuous_storm:
-		strength = 0.55
-		mist = 0.45
+		strength = 0.55 * snow_factor
+		mist = 0.28 * snow_factor
 		if player:
 			player.headwind_scale = 1.0
 	else:
@@ -72,8 +76,8 @@ func _physics_process(delta: float) -> void:
 	var gust := 0.85 + 0.15 * sin(elapsed * 5.0)
 	if not continuous_storm and strength > 0.78:
 		player.shake_camera((strength - 0.78) * 4.0 * gust)
-	drift += Vector2(22 + 465 * strength * gust, 45 + 170 * strength) * delta
-	wind.volume_db = linear_to_db(maxf(0.0001, (0.09 * mist + strength * (0.35 if continuous_storm else 0.68)) * gust))
+	drift += Vector2((22 + 465 * strength * gust) * wind_factor, 45 + 170 * strength) * delta
+	wind.volume_db = linear_to_db(maxf(0.0001, (0.09 * mist + strength * (0.35 if continuous_storm else 0.68)) * gust * wind_factor))
 	wind.pitch_scale = 0.72 + strength * 0.35
 	hail.volume_db = linear_to_db(maxf(0.0001, (0.18 if continuous_storm else 0.42) * smoothstep(0.55, 1.0, strength)))
 	weather.queue_redraw()
@@ -93,11 +97,12 @@ func _draw_weather() -> void:
 		var f := flakes[i]
 		var depth := 0.45 + f.z
 		var x := fposmod(f.x * size.x - drift.x * depth + sin(elapsed * 2 + i) * 7, size.x)
+		x += (x - size.x * 0.5) * blast * depth
 		var y := fposmod(f.y * size.y + drift.y * depth, size.y)
-		if i % 8 == 0:
+		if i % 8 == 0 and wind_factor > 0.2:
 			y = ground - 3 - 18 * absf(sin(elapsed * 3 + i))
 		var streak := strength * strength * depth
-		weather.draw_line(Vector2(x, y), Vector2(x + 9 * streak, y - 1 - 3 * streak),
+		weather.draw_line(Vector2(x, y), Vector2(x + 9 * streak * wind_factor, y - 1 - 3 * streak),
 			Color(0.91, 0.97, 1, 0.25 + f.z * 0.6), 1.0 if f.z < 0.72 else 2.0)
 
 

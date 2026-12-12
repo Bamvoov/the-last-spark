@@ -92,10 +92,12 @@ var long_cd_timer: float = 0.0
 var invuln_timer: float = 0.0
 var knockback_timer: float = 0.0
 var _pull_locked: bool = false
+var buried_movement := false
 var _cutscene_locked: bool = false
 var dead: bool = false
 
 var headwind_scale := 1.0
+var cinematic_camera_offset := Vector2.ZERO
 var _shake_amount: float = 0.0
 var _pulse_t: float = 0.0
 var _base_sprite_scale: float = 1.75
@@ -503,6 +505,16 @@ func _physics_process(delta: float) -> void:
 		_update_visuals(delta)
 		return
 
+	if buried_movement:
+		var struggle := Input.get_axis("move_left", "move_right")
+		if not is_zero_approx(struggle):
+			facing = 1 if struggle > 0.0 else -1
+		velocity.x = move_toward(velocity.x, struggle * SPEED * 0.2, ACCEL * delta)
+		velocity.y = minf(MAX_FALL_SPEED, velocity.y + GRAVITY * delta)
+		move_and_slide()
+		_update_visuals(delta)
+		return
+
 	if _pull_locked:
 		velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
 		if not is_on_floor():
@@ -525,7 +537,10 @@ func _physics_process(delta: float) -> void:
 	if not blob_only_mode and not sword_locked and GameState.has_light_sword and Input.is_action_just_pressed("attack_short") and short_cd_timer <= 0.0:
 		_do_short_attack()
 
-	if ENABLE_RANGED_SHOOT and not blob_only_mode and Input.is_action_just_pressed("attack_long") and long_cd_timer <= 0.0:
+	if GameState.has_soul_beam and not blob_only_mode and Input.is_action_just_pressed("soul_beam") and long_cd_timer <= 0.0:
+		var aim := Vector2(input_dir, Input.get_axis("soul_aim_up", "soul_aim_down"))
+		_fire_light_bolt(aim.normalized() if aim.length_squared() > 0.0 else Vector2(facing, 0))
+	elif ENABLE_RANGED_SHOOT and not blob_only_mode and Input.is_action_just_pressed("attack_long") and long_cd_timer <= 0.0:
 		_do_long_attack()
 
 	if is_dashing:
@@ -609,10 +624,10 @@ func _update_timers(delta: float) -> void:
 
 func _update_camera_shake(delta: float) -> void:
 	if _shake_amount > 0.0:
-		camera.offset = Vector2(randf_range(-_shake_amount, _shake_amount), randf_range(-_shake_amount, _shake_amount))
+		camera.offset = cinematic_camera_offset + Vector2(randf_range(-_shake_amount, _shake_amount), randf_range(-_shake_amount, _shake_amount))
 		_shake_amount = move_toward(_shake_amount, 0.0, 22.0 * delta)
 	else:
-		camera.offset = Vector2.ZERO
+		camera.offset = cinematic_camera_offset
 
 
 func _update_visuals(delta: float) -> void:
@@ -769,18 +784,22 @@ func on_attack_hit(hit_dir: int, strength: float = 1.0) -> void:
 
 
 func _do_long_attack() -> void:
-	if not GameState.use_energy(LONG_ATTACK_COST):
-		return
-	long_cd_timer = LONG_ATTACK_CD
-	var bolt := LightBoltScene.instantiate()
 	var dir := Vector2(facing, 0)
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		var mouse_dir := (get_global_mouse_position() - global_position).normalized()
 		if mouse_dir.length() > 0.1:
 			dir = mouse_dir
 			facing = 1 if dir.x >= 0.0 else -1
-	bolt.velocity_dir = dir
-	bolt.global_position = global_position + dir * 14.0
+	_fire_light_bolt(dir)
+
+
+func _fire_light_bolt(direction: Vector2) -> void:
+	if not GameState.use_energy(LONG_ATTACK_COST):
+		return
+	long_cd_timer = LONG_ATTACK_CD
+	var bolt := LightBoltScene.instantiate()
+	bolt.velocity_dir = direction
+	bolt.global_position = global_position + direction * 14.0
 	get_parent().add_child(bolt)
 	SoundFX.play_bolt()
 

@@ -12,14 +12,19 @@ const REGIONS := {
 
 @export var floor_y: float = 308.0
 @export var damage: int = 1
-@export var speed: float = 285.0
+const MountainSound := preload("res://scripts/levels/MountainSound.gd")
+var flight_time := 1.30
+var landing_position := Vector2.INF
+var above_ice := false
+var _start: Vector2
+var _rush: AudioStreamPlayer2D
+var _age := 0.0
 @export var intense: bool = false
 
 @onready var anim: AnimatedSprite2D = $AnimatedSprite2D
 @onready var light: PointLight2D = $PointLight2D
 
-var direction_mode: String = "down" # "diag_left", "down", "diag_right"
-var velocity: Vector2 = Vector2(0.0, 285.0)
+var _direction := Vector2.DOWN
 var _impacted: bool = false
 var _landing_pos: Vector2 = Vector2.ZERO
 var _trail: CPUParticles2D
@@ -27,6 +32,8 @@ var _t: float = 0.0
 
 
 func _ready() -> void:
+	_start = position
+	z_index = 3
 	add_to_group("enemy_projectile")
 	body_entered.connect(_on_body_entered)
 	anim.animation_finished.connect(_on_anim_finished)
@@ -34,28 +41,21 @@ func _ready() -> void:
 
 	light.texture = VFXUtil.make_radial_texture(96, Color(0.88, 0.38, 1.0, 0.95), Color(0.55, 0.1, 0.9, 0.0))
 
-	# Match velocity vector & sprite animation without distorting pixel art via rotation
-	anim.rotation = 0.0
-	match direction_mode:
-		"diag_left":
-			velocity = Vector2(-0.62, 1.0).normalized() * speed
-			anim.offset = Vector2(20.0, -22.0)
-			anim.play("fall_diag_left")
-		"diag_right":
-			velocity = Vector2(0.62, 1.0).normalized() * speed
-			anim.offset = Vector2(-20.0, -22.0)
-			anim.play("fall_diag_right")
-		_:
-			velocity = Vector2(0.0, speed)
-			anim.offset = Vector2(0.0, -34.0)
-			anim.play("fall_down")
-
-	# Compute exact predicted ground landing X
-	var dy := maxf(1.0, floor_y - global_position.y)
-	var dx := dy * (velocity.x / velocity.y)
-	_landing_pos = Vector2(global_position.x + dx, floor_y)
+	_landing_pos = landing_position if landing_position.is_finite() else Vector2(_start.x, floor_y)
+	_direction = (_landing_pos - _start).normalized()
+	if _direction.x < -0.01:
+		anim.offset = Vector2(20.0, -22.0)
+		anim.play("fall_diag_left")
+	elif _direction.x > 0.01:
+		anim.offset = Vector2(-20.0, -22.0)
+		anim.play("fall_diag_right")
+	else:
+		anim.offset = Vector2(0.0, -34.0)
+		anim.play("fall_down")
 
 	_spawn_trail()
+	_rush = MountainSound.play(self, MountainSound.RUSH, -10, 0, 1.85 / flight_time)
+	_rush.position = Vector2.ZERO
 
 
 func _build_sprite_frames() -> void:
@@ -91,19 +91,19 @@ func _spawn_trail() -> void:
 	var unshaded := CanvasItemMaterial.new()
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	_trail = CPUParticles2D.new()
-	_trail.amount = 14
+	_trail.amount = 24 if intense else 14
 	_trail.lifetime = 0.38
 	_trail.local_coords = false
 	_trail.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
 	_trail.emission_sphere_radius = 4.0
-	_trail.direction = -velocity.normalized()
+	_trail.direction = -_direction
 	_trail.spread = 20.0
 	_trail.initial_velocity_min = 24.0
 	_trail.initial_velocity_max = 60.0
 	_trail.gravity = Vector2.ZERO
 	_trail.scale_amount_min = 1.6
 	_trail.scale_amount_max = 3.2
-	_trail.color = Color(0.92, 0.35, 1.0, 0.9)
+	_trail.color = Color(1.0, 0.67, 0.93, 1.0) if intense else Color(0.92, 0.35, 1.0, 0.9)
 	_trail.material = unshaded
 	add_child(_trail)
 
@@ -112,33 +112,46 @@ func _physics_process(delta: float) -> void:
 	_t += delta
 	if _impacted:
 		return
-	position += velocity * delta
+	var progress := minf(1.0, _t / flight_time)
+	position = _start.lerp(_landing_pos, progress * (0.48 + 0.52 * progress))
 	queue_redraw()
-	if position.y >= floor_y - 6.0:
+	if progress >= 1.0:
 		position = Vector2(_landing_pos.x, floor_y)
 		_impact(true)
 
 
 func _draw() -> void:
 	if _impacted:
+		var fade := 1.0 - _age
+		draw_arc(Vector2.ZERO, 8 + 42 * _age, PI, TAU, 24, Color(1, 0.65, 0.88, fade * fade), 2)
+		for i in 8:
+			var point := Vector2((i - 3.5) * (4 + _age * 5), -_age * (18 + (i % 3) * 14))
+			draw_circle(point, 4 + _age * 7, Color(0.19, 0.14, 0.29, fade * 0.45))
 		return
-	# Subtle pulsing purple trajectory line & ground warning reticle
-	var to_land := _landing_pos - global_position
-	var pulse_rate := 22.0 if intense else 14.0
-	var pulse := (0.65 if intense else 0.45) + 0.35 * sin(_t * pulse_rate)
-	var line_col := Color(1.0, 0.48, 1.0, 0.36 * pulse) if intense else Color(0.85, 0.35, 1.0, 0.24 * pulse)
-	var fill_col := Color(1.0, 0.42, 1.0, 0.50 * pulse) if intense else Color(0.88, 0.35, 1.0, 0.35 * pulse)
-	var ring_col := Color(1.0, 0.72, 1.0, 0.85 * pulse) if intense else Color(1.0, 0.55, 1.0, 0.65 * pulse)
-	draw_line(Vector2.ZERO, to_land, line_col, 1.8 if intense else 1.4, true)
-	draw_circle(to_land, (9.5 if intense else 8.0) + sin(_t * pulse_rate) * 2.2, fill_col)
-	draw_arc(to_land, 12.5 if intense else 11.0, 0.0, TAU, 16, ring_col, 1.8 if intense else 1.5, true)
+	var to_land := _landing_pos - position
+	var progress := clampf(_t / flight_time, 0, 1)
+	var warning := Color("ff96e7").lerp(Color("fff0b7"), smoothstep(0.65, 1.0, progress)).lerp(Color("fff6d4"), 0.65 if intense else 0.0)
+	draw_line(Vector2.ZERO, to_land, Color(warning, 0.38), 1.5)
+	draw_circle(to_land, 11, Color(warning, 0.45))
+	draw_arc(to_land, 28 - 17 * progress, 0, TAU, 32, warning, 2)
+	if above_ice:
+		# Mark the flight path across the moving platforms, not only the floor.
+		for y in [200.0, 234.0]:
+			if position.y < y:
+				var point: Vector2 = to_land * ((y - position.y) / to_land.y)
+				draw_line(point - Vector2(7, 0), point + Vector2(7, 0), warning, 2)
+
+
+func _fade_impact(value: float) -> void:
+	_age = value
+	queue_redraw()
 
 
 func _on_body_entered(body: Node2D) -> void:
 	if _impacted:
 		return
 	if body.is_in_group("player") and body.has_method("take_damage"):
-		var kb := Vector2((-1 if velocity.x < 0.0 else 1) * 160.0, -140.0)
+		var kb := Vector2((-1 if _direction.x < 0.0 else 1) * 160.0, -140.0)
 		body.take_damage(damage, kb)
 		_impact(false)
 
@@ -151,14 +164,19 @@ func _impact(on_ground: bool) -> void:
 	if _trail:
 		_trail.emitting = false
 	queue_redraw()
-	SoundFX.play_hit()
+	if is_instance_valid(_rush):
+		_rush.stop()
+	MountainSound.play(get_parent(), MountainSound.STRIKE, -7 if intense else -9, position.x, randf_range(0.87, 1.09))
+	light.energy = 2.8
+	create_tween().tween_method(_fade_impact, 0.0, 1.0, 0.62).finished.connect(queue_free)
 	if on_ground:
 		var player := get_tree().get_first_node_in_group("player")
 		if player and player.has_method("shake_camera"):
-			player.shake_camera(5.2 if intense else 3.0)
+			var nearby := 1.0 - smoothstep(0, 255, absf(player.global_position.x - position.x))
+			player.shake_camera(1.2 + nearby * (6.0 if intense else 3.2))
 	if get_parent():
-		VFXUtil.spawn_burst(get_parent(), global_position, Color(0.95, 0.42, 1.0) if intense else Color(0.9, 0.32, 1.0), 24 if intense else 14, 165.0 if intense else 120.0)
-	anim.offset = Vector2(0.0, -44.0)
+		VFXUtil.spawn_burst(get_parent(), global_position, Color(0.95, 0.42, 1.0) if intense else Color(0.9, 0.32, 1.0), 30 if intense else 18, 215.0 if intense else 120.0)
+	anim.offset = Vector2(0.0, -21.0) if on_ground else Vector2.ZERO
 	anim.play("impact")
 	var tw := create_tween()
 	tw.tween_property(light, "energy", 0.0, 0.2)
@@ -166,4 +184,4 @@ func _impact(on_ground: bool) -> void:
 
 func _on_anim_finished() -> void:
 	if anim.animation == "impact":
-		queue_free()
+		anim.hide()
