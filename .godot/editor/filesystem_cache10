@@ -1,14 +1,15 @@
 78098b89c88a74ebe8c20117b8754620
-::res://::1797060970
+::res://::1797062012
 Forest scene stage 1 final.png::CompressedTexture2D::4607178160829165244::1797057976::1797057976::1::::<><><>0<>0<>0c1e16365d6da4c4be720be2a1b7d25b<>res://.godot/imported/Forest scene stage 1 final.png-af6ec6f667cd30eea1f9471991e9d1ab.ctex::
 initial-cave.png::CompressedTexture2D::3387321463700456545::1797005838::1797006042::1::::<><><>0<>0<>f64a04201ae798e47ce34f30981b5786<>res://.godot/imported/initial-cave.png-515454f6bf8df148bc867abd765529c9.ctex::
-initial-sprite-landing.jpeg::CompressedTexture2D::4791019454546681414::1797057976::1797057976::1::::<><><>0<>0<>8da801c3b15a64c9419442ee5362911b<>res://.godot/imported/initial-sprite-landing.jpeg-eef64b908df5afcd3ec69ba1bb65780b.ctex::
-light-sprite.png::CompressedTexture2D::8283145486313947343::1796996880::1796997118::1::::<><><>0<>0<>dc5e4c1d27a578c0ed819b3116d3135a<>res://.godot/imported/light-sprite.png-49dfacc84dcaa2008e4206cbcfe10ecc.ctex::
-light-sword.jpeg::CompressedTexture2D::3573111092205335642::1797057976::1797057976::1::::<><><>0<>0<>69d67dedfebe732928a5c1456921d339<>res://.godot/imported/light-sword.jpeg-825ede1695cea9734eff12db2e99e9cb.ctex::
-mountain-level1.png::CompressedTexture2D::8958233165494867144::1797060331::1797060551::1::::<><><>0<>0<>9a3c41c6d33750dad76ef46d3e218fd9<>res://.godot/imported/mountain-level1.png-28ea59aa269b83ea2c984efe778ff00b.ctex::
+initial-sprite-landing.jpeg::CompressedTexture2D::4791019454546681414::1797062131::1797062279::1::::<><><>0<>0<>8da801c3b15a64c9419442ee5362911b<>res://.godot/imported/initial-sprite-landing.jpeg-eef64b908df5afcd3ec69ba1bb65780b.ctex::
+light-sprite.png::CompressedTexture2D::8283145486313947343::1797062172::1797062280::1::::<><><>0<>0<>dc5e4c1d27a578c0ed819b3116d3135a<>res://.godot/imported/light-sprite.png-49dfacc84dcaa2008e4206cbcfe10ecc.ctex::
+light-sword.jpeg::CompressedTexture2D::3573111092205335642::1797062212::1797062279::1::::<><><>0<>0<>69d67dedfebe732928a5c1456921d339<>res://.godot/imported/light-sword.jpeg-825ede1695cea9734eff12db2e99e9cb.ctex::
+mountain-level1.png::CompressedTexture2D::8958233165494867144::1797062238::1797062280::1::::<><><>0<>0<>9a3c41c6d33750dad76ef46d3e218fd9<>res://.godot/imported/mountain-level1.png-28ea59aa269b83ea2c984efe778ff00b.ctex::
 node_2d.tscn::PackedScene::4093338310985056157::1797015546::0::1::::<><><>0<>0<><>::
 platform-level1.png::CompressedTexture2D::8706660932684133879::1797060899::1797060987::1::::<><><>0<>0<>2b1b2b41a467c1ebc8433fe3d4499b13<>res://.godot/imported/platform-level1.png-9d44bda99042542c0441da3ba949dd9b.ctex::
 README.md::TextFile::-1::1796989374::0::1::::<><><>0<>0<><>::
+Spider attack-1.png::CompressedTexture2D::5001197550999948717::1797061840::1797062012::1::::<><><>0<>0<>cb90072a16002784998bb4e5d9c591eb<>res://.godot/imported/Spider attack-1.png-9c7b81fde459935d7c523e179779bf71.ctex::
 Spider-Sprite-level1.png::CompressedTexture2D::32851770520466871::1797057976::1797057976::1::::<><><>0<>0<>5555d7cb1102d9e14d93d2a3be04cd26<>res://.godot/imported/Spider-Sprite-level1.png-d0fcb20a4b166f62d2506afcf21d4ffa.ctex::
 stuck-light-sword.png::CompressedTexture2D::4160920489461858878::1797057976::1797057976::1::::<><><>0<>0<>426421b6c2f59c6c1a96880669d61314<>res://.godot/imported/stuck-light-sword.png-2ebf2c21970cf753abc707d2bafd77af.ctex::
 ::res://assets/::1796997119
