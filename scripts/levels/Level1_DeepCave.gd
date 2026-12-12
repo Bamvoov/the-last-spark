@@ -1,7 +1,21 @@
 extends "res://scripts/levels/LevelBase.gd"
 
-const LightSwordPickupScene := preload("res://scenes/entities/LightSwordPickup.tscn")
+const SwordInRockScene := preload("res://sword animation/SwordInRock.tscn")
 const GREYSCALE_SHADER := preload("res://shaders/greyscale.gdshader")
+
+var _bg_mod: CanvasModulate
+var _level_mod: CanvasModulate
+var _forest_mat: ShaderMaterial
+var _light_restored: bool = false
+
+
+func _ready() -> void:
+	super._ready()
+	for child in get_children():
+		if child is CanvasModulate:
+			_level_mod = child
+			break
+	GameState.shard_collected.connect(_on_shard_collected)
 
 
 func _setup_parallax() -> void:
@@ -9,15 +23,16 @@ func _setup_parallax() -> void:
 	add_parallax_layer("res://Forest scene stage 1 final.png", Vector2(0.35, 0.0), Vector2(720.0, 0.0), Vector2(0.25, 0.25))
 	var pbg := get_node_or_null("ParallaxBackground")
 	if pbg:
-		var bg_mod := CanvasModulate.new()
-		bg_mod.color = Color(0.08, 0.08, 0.11, 1.0)
-		pbg.add_child(bg_mod)
+		_bg_mod = CanvasModulate.new()
+		_bg_mod.color = Color(0.08, 0.08, 0.11, 1.0)
+		pbg.add_child(_bg_mod)
 		for layer in pbg.get_children():
 			for child in layer.get_children():
 				if child is Sprite2D:
-					var mat := ShaderMaterial.new()
-					mat.shader = GREYSCALE_SHADER
-					child.material = mat
+					_forest_mat = ShaderMaterial.new()
+					_forest_mat.shader = GREYSCALE_SHADER
+					_forest_mat.set_shader_parameter("desaturation", 1.0)
+					child.material = _forest_mat
 
 
 func _build_level() -> void:
@@ -30,8 +45,8 @@ func _build_level() -> void:
 	add_solid_block(level_width, -160, 32, 560, null, null)
 	add_solid_block(0, 308, level_width, 64, null, null)
 
-	# Light Sword stuck in stone a few tiles right of spawn
-	var sword := LightSwordPickupScene.instantiate()
+	# Sword in the rock a few tiles right of spawn
+	var sword := SwordInRockScene.instantiate()
 	sword.position = Vector2(200, 308)
 	add_child(sword)
 
@@ -48,3 +63,91 @@ func _build_level() -> void:
 	spawn_player(Vector2(72, 296))
 	player.set_sprite_scale(2.0)
 	player.sword_locked = not GameState.has_light_sword
+
+
+func _on_shard_collected(level_shards: int, required_shards: int, _total_shards: int) -> void:
+	if _light_restored or level_shards < required_shards:
+		return
+	_light_restored = true
+	_play_forest_restore_flash()
+
+
+func _play_forest_restore_flash() -> void:
+	_run_restore_cutscene.call_deferred()
+
+
+func _run_restore_cutscene() -> void:
+	if not player or not is_instance_valid(player):
+		_restore_normal_forest()
+		return
+
+	player.set_cutscene_locked(true)
+	var start_pos := player.global_position
+	var camera := player.get_node_or_null("Camera2D") as Camera2D
+	SoundFX.play_shard()
+
+	# Phase 1 (0.0s - 1.8s): Blob floats upward with swirling golden particles & camera zoom
+	var swirl := CPUParticles2D.new()
+	swirl.global_position = start_pos
+	swirl.amount = 24
+	swirl.lifetime = 1.2
+	swirl.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	swirl.emission_sphere_radius = 18.0
+	swirl.gravity = Vector2(0, -45)
+	swirl.scale_amount_min = 1.8
+	swirl.scale_amount_max = 3.8
+	swirl.color = Color(1.0, 0.92, 0.4, 0.9)
+	add_child(swirl)
+
+	var float_tw := create_tween().set_parallel()
+	float_tw.tween_property(player, "global_position:y", start_pos.y - 44.0, 1.65).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	float_tw.tween_property(swirl, "global_position:y", start_pos.y - 44.0, 1.65).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if camera:
+		float_tw.tween_property(camera, "zoom", Vector2(1.22, 1.22), 1.65).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await float_tw.finished
+
+	await get_tree().create_timer(0.2).timeout
+	swirl.emitting = false
+
+	# Phase 2 (1.85s - 2.65s): Blob flash & radiant burst
+	SoundFX.play_victory()
+	player.shake_camera(8.5)
+	VFXUtil.spawn_burst(self, player.global_position, Color(1.0, 0.96, 0.55), 42, 210.0)
+
+	var flash_layer := CanvasLayer.new()
+	flash_layer.layer = 11
+	add_child(flash_layer)
+
+	var flash_rect := ColorRect.new()
+	flash_rect.color = Color(1.0, 0.98, 0.82, 0.0)
+	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flash_layer.add_child(flash_rect)
+
+	var flash_in := flash_layer.create_tween()
+	flash_in.tween_property(flash_rect, "color:a", 0.98, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	flash_in.tween_interval(0.18)
+	await flash_in.finished
+
+	# Phase 3 (2.25s - 4.0s): Sky & forest brighten to full color as flash fades and blob descends
+	_restore_normal_forest()
+	var settle_tw := create_tween().set_parallel()
+	settle_tw.tween_property(flash_rect, "color:a", 0.0, 1.15).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	settle_tw.tween_property(player, "global_position:y", start_pos.y, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if camera:
+		settle_tw.tween_property(camera, "zoom", Vector2.ONE, 1.15).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await settle_tw.finished
+
+	flash_layer.queue_free()
+	swirl.queue_free()
+	player.set_cutscene_locked(false)
+
+
+func _restore_normal_forest() -> void:
+	var tw := create_tween().set_parallel()
+	if _forest_mat:
+		tw.tween_property(_forest_mat, "shader_parameter/desaturation", 0.0, 1.25).set_trans(Tween.TRANS_SINE)
+	if _bg_mod:
+		tw.tween_property(_bg_mod, "color", Color(1.0, 1.0, 1.0, 1.0), 1.25).set_trans(Tween.TRANS_SINE)
+	if _level_mod:
+		tw.tween_property(_level_mod, "color", Color(1.0, 1.0, 1.0, 1.0), 1.25).set_trans(Tween.TRANS_SINE)

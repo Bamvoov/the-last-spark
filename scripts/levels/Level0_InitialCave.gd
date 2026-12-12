@@ -89,6 +89,7 @@ func _build_level() -> void:
 
 	_add_floor_edge()
 	_add_story_shard()
+	_add_right_exit_glow()
 
 	spawn_player(FALL_START)
 	player.begin_cave_descent(dungeon_floor)
@@ -165,6 +166,62 @@ func _add_story_shard() -> void:
 	motes.color = Color(1, 0.74, 0.24, 0.52)
 	motes.material = glow_material
 	_shard.add_child(motes)
+
+
+func _add_right_exit_glow() -> void:
+	var unshaded := CanvasItemMaterial.new()
+	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 0.0),
+		Color(0.95, 0.98, 1.0, 0.35),
+		Color(1.0, 1.0, 1.0, 0.92),
+	])
+	grad.offsets = PackedFloat32Array([0.0, 0.52, 1.0])
+
+	var tex := GradientTexture2D.new()
+	tex.width = 256
+	tex.height = 16
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_LINEAR
+	tex.fill_from = Vector2(0.0, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+
+	var edge_glow := TextureRect.new()
+	edge_glow.name = "RightExitGlow"
+	edge_glow.texture = tex
+	edge_glow.position = Vector2(490.0, -160.0)
+	edge_glow.size = Vector2(310.0, 560.0)
+	edge_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edge_glow.material = unshaded
+	edge_glow.z_index = 2
+	add_child(edge_glow)
+
+	var exit_light := PointLight2D.new()
+	exit_light.position = Vector2(610.0, 240.0)
+	exit_light.texture = VFXUtil.make_radial_texture(256, Color(1.0, 1.0, 1.0, 1.0), Color(1.0, 1.0, 1.0, 0.0))
+	exit_light.texture_scale = 1.8
+	exit_light.energy = 1.4
+	add_child(exit_light)
+
+	var motes := CPUParticles2D.new()
+	motes.position = Vector2(585.0, 220.0)
+	motes.amount = 14
+	motes.lifetime = 2.0
+	motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	motes.emission_rect_extents = Vector2(45.0, 120.0)
+	motes.direction = Vector2.LEFT
+	motes.spread = 25.0
+	motes.initial_velocity_min = 8.0
+	motes.initial_velocity_max = 22.0
+	motes.gravity = Vector2(0, -10)
+	motes.scale_amount_min = 1.2
+	motes.scale_amount_max = 2.4
+	motes.color = Color(1.0, 1.0, 1.0, 0.72)
+	motes.material = unshaded
+	motes.z_index = 2
+	add_child(motes)
 
 
 func _on_shard_touched(body: Node2D) -> void:

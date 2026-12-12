@@ -22,7 +22,6 @@ const LightBoltScene := preload("res://scenes/player/LightBolt.tscn")
 const TEX_IDLE_0 := preload("res://assets/sprites/player/idle_0.png")
 const TEX_IDLE_1 := preload("res://assets/sprites/player/idle_1.png")
 const TEX_IDLE_2 := preload("res://assets/sprites/player/idle_2.png")
-const TEX_MOVE_0 := preload("res://assets/sprites/player/move_0.png")
 const TEX_DASH_0 := preload("res://assets/sprites/player/dash_0.png")
 const TEX_LIGHT_SWORD := preload("res://assets/sprites/props/light_sword.png")
 const CAVE_BLOB_ATLAS := preload("res://assets/sprites/player/cave_blob.png")
@@ -79,6 +78,8 @@ var short_cd_timer: float = 0.0
 var long_cd_timer: float = 0.0
 var invuln_timer: float = 0.0
 var knockback_timer: float = 0.0
+var _pull_locked: bool = false
+var _cutscene_locked: bool = false
 var dead: bool = false
 
 var _shake_amount: float = 0.0
@@ -125,9 +126,12 @@ func _setup_animations() -> void:
 	sf.add_frame("idle", TEX_IDLE_1)
 
 	sf.add_animation("move")
-	sf.set_animation_speed("move", 10.0)
+	sf.set_animation_speed("move", 11.0)
 	sf.set_animation_loop("move", true)
-	sf.add_frame("move", TEX_MOVE_0)
+	sf.add_frame("move", TEX_IDLE_0)
+	sf.add_frame("move", TEX_IDLE_1)
+	sf.add_frame("move", TEX_IDLE_2)
+	sf.add_frame("move", TEX_IDLE_1)
 
 	sf.add_animation("dash")
 	sf.set_animation_speed("dash", 12.0)
@@ -397,6 +401,19 @@ func _physics_process(delta: float) -> void:
 		_update_visuals(delta)
 		return
 
+	if _cutscene_locked:
+		velocity = Vector2.ZERO
+		_update_visuals(delta)
+		return
+
+	if _pull_locked:
+		velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
+		if not is_on_floor():
+			velocity.y = minf(MAX_FALL_SPEED, velocity.y + GRAVITY * delta)
+		move_and_slide()
+		_update_visuals(delta)
+		return
+
 	var input_dir := Input.get_axis("move_left", "move_right")
 	if input_dir != 0.0 and not is_dashing:
 		facing = 1 if input_dir > 0.0 else -1
@@ -568,9 +585,29 @@ func _start_dash(input_dir: float) -> void:
 	VFXUtil.spawn_burst(get_parent(), global_position, Color(1.0, 0.9, 0.45), 14, 130.0)
 
 
+func set_pull_locked(locked: bool) -> void:
+	_pull_locked = locked
+
+
+func set_cutscene_locked(locked: bool) -> void:
+	_cutscene_locked = locked
+	if locked:
+		velocity = Vector2.ZERO
+
+
+func pulse_pull_tug(strength: float = 1.0) -> void:
+	visuals.scale = Vector2(1.0 + 0.22 * strength, 1.0 - 0.18 * strength)
+
+
+func transform_from_blob() -> void:
+	unlock_sword()
+	VFXUtil.spawn_burst(get_parent(), global_position + Vector2(0, _base_sprite_y), Color(1.0, 0.94, 0.45), 26, 155.0)
+
+
 func unlock_sword() -> void:
 	sword_locked = false
 	GameState.has_light_sword = true
+	GameState.has_light_strike = true
 	if _sword_sprite:
 		_sword_sprite.scale = Vector2(1.9, 1.9)
 

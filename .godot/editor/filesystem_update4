@@ -13,3 +13,4 @@ res://scenes/player/LightSlash.tscn
 res://scripts/entities/ShadowEnemy.gd
 res://scenes/entities/LightSwordPickup.tscn
 res://scripts/entities/LightSwordPickup.gd
+res://shaders/greyscale.gdshader
