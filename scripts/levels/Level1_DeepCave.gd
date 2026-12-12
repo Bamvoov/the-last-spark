@@ -1,6 +1,7 @@
 extends "res://scripts/levels/LevelBase.gd"
 
 const SwordInRockScene := preload("res://sword animation/SwordInRock.tscn")
+const MOUNTAIN_TEX := preload("res://assets/sprites/props/mountain_level1.png")
 const GREYSCALE_SHADER := preload("res://shaders/greyscale.gdshader")
 
 var _bg_mod: CanvasModulate
@@ -45,24 +46,55 @@ func _build_level() -> void:
 	add_solid_block(level_width, -160, 32, 560, null, null)
 	add_solid_block(0, 308, level_width, 64, null, null)
 
-	# Sword in the rock a few tiles right of spawn
-	var sword := SwordInRockScene.instantiate()
-	sword.position = Vector2(200, 308)
-	add_child(sword)
+	# Mountain in the middle of Level 1 with zig-zag climbable ledges & sword at summit
+	_build_mountain(Vector2(880.0, 308.0), 1.15)
 
 	# Enemies and 2 Sun Shards along the forest floor (no spikes)
 	add_enemy("crawler", Vector2(460, 296), 80.0)
-	add_shard(Vector2(660, 274))
+	add_shard(Vector2(640, 274))
 
-	add_enemy("wisp", Vector2(960, 225))
-	add_enemy("crawler", Vector2(1140, 296), 85.0)
-	add_shard(Vector2(1320, 274))
+	add_enemy("wisp", Vector2(1150, 215))
+	add_enemy("crawler", Vector2(1260, 296), 85.0)
+	add_shard(Vector2(1420, 274))
 
 	add_exit(Vector2(1680, 278), false)
 
 	spawn_player(Vector2(72, 296))
 	player.set_sprite_scale(2.0)
 	player.sword_locked = not GameState.has_light_sword
+
+
+func _build_mountain(base_center: Vector2, s: float) -> void:
+	var mw := MOUNTAIN_TEX.get_width() * s
+	var mh := MOUNTAIN_TEX.get_height() * s
+	var top_left := Vector2(base_center.x - mw * 0.5, base_center.y - mh)
+
+	var m_spr := Sprite2D.new()
+	m_spr.name = "Mountain"
+	m_spr.texture = MOUNTAIN_TEX
+	m_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	m_spr.centered = false
+	m_spr.position = top_left
+	m_spr.scale = Vector2(s, s)
+	m_spr.z_index = -1
+	world_node.add_child(m_spr)
+
+	# One-way climb ledges matching the zig-zag path up the mountain
+	var ledges := [
+		[44.0, 158.0, 34.0],  # 1: Lower-left step
+		[84.0, 132.0, 76.0],  # 2: Lower-right ledge
+		[22.0, 92.0, 68.0],   # 3: Mid-left ledge
+		[68.0, 66.0, 36.0],   # 4: Center rock step
+		[84.0, 43.0, 50.0],   # 5: Upper-right ledge
+		[52.0, 8.0, 62.0],    # 6: Summit plateau
+	]
+	for l in ledges:
+		add_one_way_platform(top_left.x + l[0] * s, top_left.y + l[1] * s, l[2] * s, null)
+
+	# Place light_sword_pedestal (SwordInRock) at the summit of the mountain
+	var sword := SwordInRockScene.instantiate()
+	sword.position = Vector2(top_left.x + 83.0 * s, top_left.y + 8.0 * s)
+	add_child(sword)
 
 
 func _on_shard_collected(level_shards: int, required_shards: int, _total_shards: int) -> void:

@@ -14,3 +14,8 @@ res://scripts/entities/ShadowEnemy.gd
 res://scenes/entities/LightSwordPickup.tscn
 res://scripts/entities/LightSwordPickup.gd
 res://shaders/greyscale.gdshader
+res://shaders/intro_cave_light.gdshader
+res://sword animation/AbilityAcquireOverlay.gd
+res://sword animation/AbilityAcquireOverlay.tscn
+res://sword animation/SwordInRock.gd
+res://sword animation/SwordInRock.tscn

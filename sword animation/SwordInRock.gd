@@ -4,6 +4,8 @@ signal struggle_updated(progress: float, flicker: float)
 signal extracted
 
 const OverlayScene := preload("res://sword animation/AbilityAcquireOverlay.tscn")
+const TEX_PEDESTAL := preload("res://assets/sprites/props/light_sword_pedestal.png")
+const TEX_STONE_ONLY := preload("res://assets/sprites/props/stone_mound.png")
 
 enum PullState { IDLE, FAILED_ONCE, PULLING, EXTRACTED }
 
@@ -30,6 +32,19 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	_prompt_node.visible = false
+
+	# Display light_sword_pedestal.png cleanly over the pedestal node
+	var rock_vis := get_node_or_null("RockPedestal")
+	if rock_vis:
+		rock_vis.visible = false
+	_sword_node.visible = false
+	var sprite := Sprite2D.new()
+	sprite.name = "PedestalSprite"
+	sprite.texture = TEX_PEDESTAL
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.position = Vector2(0, -20)
+	sprite.scale = Vector2(2.0, 2.0)
+	add_child(sprite)
 
 	var unshaded := CanvasItemMaterial.new()
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -126,9 +141,15 @@ func _update_visual_juice(_delta: float) -> void:
 	)
 	_sword_tilt_offset = sin(_t * 42.0) * (pull_progress * 0.14 + _fail_kick * 0.08)
 
-	_sword_node.position = Vector2(0, -_sword_lift) + _sword_jitter
-	_sword_node.rotation = _sword_tilt_offset
-	_sword_node.queue_redraw()
+	var ped_spr := get_node_or_null("PedestalSprite") as Sprite2D
+	if ped_spr:
+		ped_spr.position = _sword_jitter * 0.6
+		ped_spr.position.y -= 20.0 + _sword_lift * 0.25
+		ped_spr.rotation = _sword_tilt_offset * 0.5
+	else:
+		_sword_node.position = Vector2(0, -_sword_lift) + _sword_jitter
+		_sword_node.rotation = _sword_tilt_offset
+		_sword_node.queue_redraw()
 
 	# Flicker ramps up during active pulling
 	if state == PullState.PULLING and pull_progress > 0.12:
@@ -162,6 +183,19 @@ func _update_visual_juice(_delta: float) -> void:
 func _complete_extraction() -> void:
 	state = PullState.EXTRACTED
 	_prompt_node.visible = false
+
+	# Display light_sword_pedestal.png cleanly over the pedestal node
+	var rock_vis := get_node_or_null("RockPedestal")
+	if rock_vis:
+		rock_vis.visible = false
+	_sword_node.visible = false
+	var sprite := Sprite2D.new()
+	sprite.name = "PedestalSprite"
+	sprite.texture = TEX_PEDESTAL
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.position = Vector2(0, -20)
+	sprite.scale = Vector2(2.0, 2.0)
+	add_child(sprite)
 	_flicker_val = 1.0
 	struggle_updated.emit(1.0, 1.0)
 
@@ -175,6 +209,11 @@ func _complete_extraction() -> void:
 	GameState.has_light_strike = true
 	VFXUtil.spawn_burst(get_parent(), global_position + Vector2(0, -18), Color(1.0, 0.94, 0.5), 32, 180.0)
 
+	var ped_spr := get_node_or_null("PedestalSprite") as Sprite2D
+	if ped_spr:
+		ped_spr.texture = TEX_STONE_ONLY
+		ped_spr.position = Vector2(0, -20)
+		ped_spr.rotation = 0.0
 	var lift := create_tween().set_parallel()
 	lift.tween_property(_sword_node, "position:y", -44.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	lift.tween_property(_sword_node, "modulate:a", 0.0, 0.32)

@@ -1,8 +1,8 @@
 extends CharacterBody2D
 
-const SPEED := 185.0
-const ACCEL := 1400.0
-const FRICTION := 1600.0
+const SPEED := 277.5
+const ACCEL := 2100.0
+const FRICTION := 2400.0
 const JUMP_VELOCITY := -335.0
 const GRAVITY := 980.0
 const MAX_FALL_SPEED := 520.0
