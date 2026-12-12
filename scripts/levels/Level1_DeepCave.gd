@@ -326,7 +326,8 @@ func _run_restore_cutscene() -> void:
 	flash_in.tween_interval(0.18)
 	await flash_in.finished
 
-	# Phase 3 (2.25s - 4.0s): Sky & forest brighten to full color as flash fades and blob descends
+	# Phase 3 (2.25s - 4.0s): Switch to winter scarf sprite, brighten forest, and descend
+	player.activate_winter_form()
 	_restore_normal_forest()
 	var settle_tw := create_tween().set_parallel()
 	settle_tw.tween_property(flash_rect, "color:a", 0.0, 1.15).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

@@ -26,6 +26,12 @@ const TEX_IDLE_0 := preload("res://assets/sprites/player/idle_0.png")
 const TEX_IDLE_1 := preload("res://assets/sprites/player/idle_1.png")
 const TEX_IDLE_2 := preload("res://assets/sprites/player/idle_2.png")
 const TEX_DASH_0 := preload("res://assets/sprites/player/dash_0.png")
+const TEX_WINTER_IDLE_0 := preload("res://assets/sprites/player_winter/idle_0.png")
+const TEX_WINTER_IDLE_1 := preload("res://assets/sprites/player_winter/idle_1.png")
+const TEX_WINTER_IDLE_2 := preload("res://assets/sprites/player_winter/idle_2.png")
+const TEX_WINTER_MOVE_0 := preload("res://assets/sprites/player_winter/move_0.png")
+const TEX_WINTER_JUMP_0 := preload("res://assets/sprites/player_winter/jump_0.png")
+const TEX_WINTER_DASH_0 := preload("res://assets/sprites/player_winter/dash_0.png")
 const TEX_LIGHT_SWORD := preload("res://assets/sprites/props/light_sword.png")
 const CAVE_BLOB_ATLAS := preload("res://assets/sprites/player/cave_blob.png")
 const CAVE_CRAWL_SPEED := 69.375
@@ -145,6 +151,30 @@ func _setup_animations() -> void:
 	sf.set_animation_speed("dash", 12.0)
 	sf.set_animation_loop("dash", true)
 	sf.add_frame("dash", TEX_DASH_0)
+
+	sf.add_animation("winter_idle")
+	sf.set_animation_speed("winter_idle", 7.0)
+	sf.set_animation_loop("winter_idle", true)
+	sf.add_frame("winter_idle", TEX_WINTER_IDLE_0)
+	sf.add_frame("winter_idle", TEX_WINTER_IDLE_1)
+	sf.add_frame("winter_idle", TEX_WINTER_IDLE_2)
+	sf.add_frame("winter_idle", TEX_WINTER_IDLE_1)
+
+	sf.add_animation("winter_move")
+	sf.set_animation_speed("winter_move", 11.0)
+	sf.set_animation_loop("winter_move", true)
+	sf.add_frame("winter_move", TEX_WINTER_MOVE_0)
+	sf.add_frame("winter_move", TEX_WINTER_IDLE_0)
+
+	sf.add_animation("winter_jump")
+	sf.set_animation_speed("winter_jump", 8.0)
+	sf.set_animation_loop("winter_jump", true)
+	sf.add_frame("winter_jump", TEX_WINTER_JUMP_0)
+
+	sf.add_animation("winter_dash")
+	sf.set_animation_speed("winter_dash", 12.0)
+	sf.set_animation_loop("winter_dash", true)
+	sf.add_frame("winter_dash", TEX_WINTER_DASH_0)
 
 	sf.add_animation("blob_fall")
 	sf.set_animation_speed("blob_fall", 8.0)
@@ -634,21 +664,32 @@ func _update_visuals(delta: float) -> void:
 func _update_standard_sprite(delta: float) -> void:
 	anim_sprite.visible = true
 	anim_sprite.flip_h = facing < 0
+	var winter := GameState.has_winter_form
 	if is_dashing:
-		if anim_sprite.animation != "dash":
-			anim_sprite.play("dash")
+		var dash_anim := "winter_dash" if winter else "dash"
+		if anim_sprite.animation != dash_anim:
+			anim_sprite.play(dash_anim)
 		anim_sprite.rotation += 14.0 * delta
 		anim_sprite.position = Vector2(0.0, _base_sprite_y)
+	elif winter and not is_on_floor():
+		if anim_sprite.animation != "winter_jump":
+			anim_sprite.play("winter_jump")
+		anim_sprite.rotation = lerpf(anim_sprite.rotation, facing * 0.1, 16.0 * delta)
+		anim_sprite.position = Vector2(0.0, _base_sprite_y)
+		if not _cutscene_locked:
+			anim_sprite.scale = Vector2(_base_sprite_scale, _base_sprite_scale)
 	elif _cutscene_locked or absf(velocity.x) > 15.0 or not is_on_floor():
-		if anim_sprite.animation != "move":
-			anim_sprite.play("move")
+		var move_anim := "winter_move" if winter else "move"
+		if anim_sprite.animation != move_anim:
+			anim_sprite.play(move_anim)
 		anim_sprite.rotation = lerpf(anim_sprite.rotation, facing * 0.16, 16.0 * delta)
 		anim_sprite.position.y = _base_sprite_y + (sin(_pulse_t * 16.0) * 1.5 if is_on_floor() else 0.0)
 		if not _cutscene_locked:
 			anim_sprite.scale = Vector2(_base_sprite_scale, _base_sprite_scale)
 	else:
-		if anim_sprite.animation != "idle":
-			anim_sprite.play("idle")
+		var idle_anim := "winter_idle" if winter else "idle"
+		if anim_sprite.animation != idle_anim:
+			anim_sprite.play(idle_anim)
 		anim_sprite.rotation = lerpf(anim_sprite.rotation, 0.0, 16.0 * delta)
 		anim_sprite.position = Vector2(0.0, _base_sprite_y)
 		anim_sprite.scale = Vector2(_base_sprite_scale, _base_sprite_scale)
@@ -685,6 +726,11 @@ func pulse_pull_tug(strength: float = 1.0) -> void:
 func transform_from_blob() -> void:
 	unlock_sword()
 	VFXUtil.spawn_burst(get_parent(), global_position + Vector2(0, _base_sprite_y), Color(1.0, 0.94, 0.45), 26, 155.0)
+
+
+func activate_winter_form() -> void:
+	GameState.has_winter_form = true
+	VFXUtil.spawn_burst(get_parent(), global_position + Vector2(0, _base_sprite_y), Color(1.0, 0.72, 0.25), 22, 135.0)
 
 
 func unlock_sword() -> void:
