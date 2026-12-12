@@ -32,6 +32,19 @@ const CAVE_FALL_GRAVITY := 625.0
 const CAVE_IMPACT_SPEED := 50.0
 const CAVE_RECOVERY_TIME := 0.16
 
+const TEX_BLOB_FALL_0 := preload("res://assets/sprites/player_blob/fall_0.png")
+const TEX_BLOB_FALL_1 := preload("res://assets/sprites/player_blob/fall_1.png")
+const TEX_BLOB_FALL_2 := preload("res://assets/sprites/player_blob/fall_2.png")
+const TEX_BLOB_FALL_3 := preload("res://assets/sprites/player_blob/fall_3.png")
+const TEX_BLOB_BOUNCE_0 := preload("res://assets/sprites/player_blob/bounce_0.png")
+const TEX_BLOB_BOUNCE_1 := preload("res://assets/sprites/player_blob/bounce_1.png")
+const TEX_BLOB_BOUNCE_2 := preload("res://assets/sprites/player_blob/bounce_2.png")
+const TEX_BLOB_BOUNCE_3 := preload("res://assets/sprites/player_blob/bounce_3.png")
+const TEX_BLOB_IDLE_0 := preload("res://assets/sprites/player_blob/blob_0.png")
+const TEX_BLOB_IDLE_1 := preload("res://assets/sprites/player_blob/blob_1.png")
+const TEX_BLOB_IDLE_2 := preload("res://assets/sprites/player_blob/blob_2.png")
+const TEX_BLOB_IDLE_3 := preload("res://assets/sprites/player_blob/blob_3.png")
+
 @onready var visuals: Node2D = $Visuals
 @onready var anim_sprite: AnimatedSprite2D = $Visuals/AnimatedSprite2D
 @onready var trail_particles: CPUParticles2D = $TrailParticles
@@ -67,6 +80,8 @@ var dead: bool = false
 
 var _shake_amount: float = 0.0
 var _pulse_t: float = 0.0
+var _base_sprite_scale: float = 1.75
+var _base_sprite_y: float = 0.0
 
 
 func _ready() -> void:
@@ -94,6 +109,36 @@ func _setup_animations() -> void:
 	sf.set_animation_speed("dash", 12.0)
 	sf.set_animation_loop("dash", true)
 	sf.add_frame("dash", TEX_DASH_0)
+
+	sf.add_animation("blob_fall")
+	sf.set_animation_speed("blob_fall", 8.0)
+	sf.set_animation_loop("blob_fall", true)
+	sf.add_frame("blob_fall", TEX_BLOB_FALL_0)
+	sf.add_frame("blob_fall", TEX_BLOB_FALL_1)
+	sf.add_frame("blob_fall", TEX_BLOB_FALL_2)
+	sf.add_frame("blob_fall", TEX_BLOB_FALL_3)
+
+	sf.add_animation("blob_bounce")
+	sf.set_animation_speed("blob_bounce", 10.0)
+	sf.set_animation_loop("blob_bounce", false)
+	sf.add_frame("blob_bounce", TEX_BLOB_BOUNCE_0)
+	sf.add_frame("blob_bounce", TEX_BLOB_BOUNCE_1)
+	sf.add_frame("blob_bounce", TEX_BLOB_BOUNCE_2)
+	sf.add_frame("blob_bounce", TEX_BLOB_BOUNCE_3)
+
+	sf.add_animation("blob_move")
+	sf.set_animation_speed("blob_move", 9.0)
+	sf.set_animation_loop("blob_move", true)
+	sf.add_frame("blob_move", TEX_BLOB_IDLE_0)
+	sf.add_frame("blob_move", TEX_BLOB_IDLE_1)
+	sf.add_frame("blob_move", TEX_BLOB_IDLE_2)
+	sf.add_frame("blob_move", TEX_BLOB_IDLE_3)
+
+	sf.add_animation("blob_idle")
+	sf.set_animation_speed("blob_idle", 3.5)
+	sf.set_animation_loop("blob_idle", true)
+	sf.add_frame("blob_idle", TEX_BLOB_IDLE_2)
+	sf.add_frame("blob_idle", TEX_BLOB_IDLE_3)
 
 	anim_sprite.sprite_frames = sf
 	anim_sprite.play("idle")
@@ -289,6 +334,14 @@ func set_camera_limits(left: int, top: int, right: int, bottom: int) -> void:
 		camera.limit_bottom = bottom
 
 
+func set_sprite_scale(mult: float) -> void:
+	_base_sprite_scale = 1.75 * mult
+	_base_sprite_y = -8.0 * (mult - 1.0) * 1.75
+	if anim_sprite:
+		anim_sprite.scale = Vector2(_base_sprite_scale, _base_sprite_scale)
+		anim_sprite.position.y = _base_sprite_y
+
+
 func shake_camera(amount: float = 5.0) -> void:
 	_shake_amount = maxf(_shake_amount, amount)
 
@@ -324,7 +377,7 @@ func _physics_process(delta: float) -> void:
 	if input_dir != 0.0 and not is_dashing:
 		facing = 1 if input_dir > 0.0 else -1
 
-	if Input.is_action_just_pressed("jump"):
+	if not blob_only_mode and Input.is_action_just_pressed("jump"):
 		jump_buffer_timer = 0.12
 
 	if not blob_only_mode and Input.is_action_just_pressed("dash") and dash_cd_timer <= 0.0 and not is_dashing:
@@ -362,7 +415,7 @@ func _physics_process(delta: float) -> void:
 			velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
 
 		# Jump & Double Jump
-		if jump_buffer_timer > 0.0:
+		if not blob_only_mode and jump_buffer_timer > 0.0:
 			if coyote_timer > 0.0:
 				velocity.y = JUMP_VELOCITY
 				coyote_timer = 0.0
@@ -423,7 +476,8 @@ func _update_visuals(delta: float) -> void:
 	else:
 		_update_standard_sprite(delta)
 
-	point_light.energy = 1.25 + sin(_pulse_t * 4.0) * 0.12
+	point_light.texture_scale = 1.65 if blob_only_mode else 1.0
+	point_light.energy = (1.55 if blob_only_mode else 1.25) + sin(_pulse_t * 4.0) * 0.12
 	visuals.modulate.a = 0.45 if invuln_timer > 0.0 and int(_pulse_t * 24.0) % 2 == 0 else 1.0
 
 
@@ -433,17 +487,17 @@ func _update_standard_sprite(delta: float) -> void:
 		if anim_sprite.animation != "dash":
 			anim_sprite.play("dash")
 		anim_sprite.rotation += 14.0 * delta
-		anim_sprite.position = Vector2.ZERO
+		anim_sprite.position = Vector2(0.0, _base_sprite_y)
 	elif absf(velocity.x) > 15.0 or not is_on_floor():
 		if anim_sprite.animation != "move":
 			anim_sprite.play("move")
 		anim_sprite.rotation = lerpf(anim_sprite.rotation, facing * 0.1, 16.0 * delta)
-		anim_sprite.position.y = sin(_pulse_t * 16.0) * 1.5 if is_on_floor() else 0.0
+		anim_sprite.position.y = _base_sprite_y + (sin(_pulse_t * 16.0) * 1.5 if is_on_floor() else 0.0)
 	else:
 		if anim_sprite.animation != "idle":
 			anim_sprite.play("idle")
 		anim_sprite.rotation = lerpf(anim_sprite.rotation, 0.0, 16.0 * delta)
-		anim_sprite.position = Vector2.ZERO
+		anim_sprite.position = Vector2(0.0, _base_sprite_y)
 
 
 func _start_dash(input_dir: float) -> void:

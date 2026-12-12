@@ -4,3 +4,5 @@ res://scripts/autoload/GameState.gd
 res://scripts/entities/LevelExit.gd
 res://scripts/levels/Level1_DeepCave.gd
 res://scripts/ui/HUD.gd
+res://scripts/levels/Level0_InitialCave.gd
+res://node_2d.tscn

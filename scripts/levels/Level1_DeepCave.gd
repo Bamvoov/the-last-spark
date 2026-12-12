@@ -15,6 +15,9 @@ func _setup_parallax() -> void:
 	add_parallax_layer("res://DeepCave-CubeAssets/Background/DeepCaveBG-Layer3.png", Vector2(0.55, 0.0), m, s)
 
 
+
+
+
 func _build_level() -> void:
 	level_index = 1
 	level_width = 2150
@@ -71,3 +74,4 @@ func _build_level() -> void:
 
 	add_exit(Vector2(2050, 216), false)
 	spawn_player(Vector2(72, 260))
+	player.set_sprite_scale(2.0)

@@ -49,8 +49,8 @@ func _process(delta: float) -> void:
 		_shard_halo.modulate.a = 0.85 + pulse * 0.12
 	var energy: float = player.cave_glow_energy() + pulse * (0.018 + near_shard * 0.015)
 	_lighting.set_shader_parameter("spark_position", player.global_position)
-	_lighting.set_shader_parameter("spark_energy", energy + _light_surge * 0.42)
-	_lighting.set_shader_parameter("spark_radius", 80.0 + _light_surge * 65.0)
+	_lighting.set_shader_parameter("spark_energy", energy * 1.2 + _light_surge * 0.42)
+	_lighting.set_shader_parameter("spark_radius", 145.0 + _light_surge * 65.0)
 	_lighting.set_shader_parameter("shard_position", _shard.global_position)
 	_lighting.set_shader_parameter("shard_energy", 0.0 if _merged else (0.43 + pulse * 0.05) * _shard.scale.x)
 
