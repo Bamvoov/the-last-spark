@@ -71,3 +71,4 @@ func _build_level() -> void:
 
 	add_exit(Vector2(2050, 216), false)
 	spawn_player(Vector2(72, 260))
+	player.set_sprite_scale(player.DEEP_CAVE_SPRITE_SCALE)
