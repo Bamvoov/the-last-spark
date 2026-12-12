@@ -6,3 +6,10 @@ res://scripts/levels/Level1_DeepCave.gd
 res://scripts/ui/HUD.gd
 res://scripts/levels/Level0_InitialCave.gd
 res://node_2d.tscn
+res://scripts/levels/LevelBase.gd
+res://scripts/utils/VFXUtil.gd
+res://scripts/player/LightSlash.gd
+res://scenes/player/LightSlash.tscn
+res://scripts/entities/ShadowEnemy.gd
+res://scenes/entities/LightSwordPickup.tscn
+res://scripts/entities/LightSwordPickup.gd

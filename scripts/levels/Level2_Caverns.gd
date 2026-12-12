@@ -66,3 +66,4 @@ func _build_level() -> void:
 	add_exit(Vector2(2260, 232), false)
 
 	spawn_player(Vector2(64, 260))
+	GameState.has_light_sword = true

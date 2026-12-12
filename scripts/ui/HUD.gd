@@ -61,7 +61,7 @@ func _refresh() -> void:
 	energy_bar.visible = not is_intro
 	shard_label.visible = not is_intro
 	$MarginContainer/TopRow/RightBox/ControlsHint.text = (
-		"A/D Move | W/Space Jump | R Retry"
+		"A/D Move | R Retry"
 		if is_intro
 		else "A/D Move | W/Space Jump x2 | Shift Dash | J Slash | L Bolt | R Retry"
 	)

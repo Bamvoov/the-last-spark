@@ -24,6 +24,7 @@ const TEX_IDLE_1 := preload("res://assets/sprites/player/idle_1.png")
 const TEX_IDLE_2 := preload("res://assets/sprites/player/idle_2.png")
 const TEX_MOVE_0 := preload("res://assets/sprites/player/move_0.png")
 const TEX_DASH_0 := preload("res://assets/sprites/player/dash_0.png")
+const TEX_LIGHT_SWORD := preload("res://assets/sprites/props/light_sword.png")
 const CAVE_BLOB_ATLAS := preload("res://assets/sprites/player/cave_blob.png")
 const CAVE_CRAWL_SPEED := SPEED * 0.25
 const CAVE_BLOB_FRAME_SIZE := 24
@@ -52,6 +53,7 @@ const TEX_BLOB_IDLE_3 := preload("res://assets/sprites/player_blob/blob_3.png")
 @onready var camera: Camera2D = $Camera2D
 
 var blob_only_mode: bool = false
+var sword_locked: bool = false
 var _cave_descent_active: bool = false
 var _cave_sprite: AnimatedSprite2D
 var _cave_floor: StaticBody2D
@@ -76,17 +78,39 @@ var can_air_dash: bool = true
 var short_cd_timer: float = 0.0
 var long_cd_timer: float = 0.0
 var invuln_timer: float = 0.0
+var knockback_timer: float = 0.0
 var dead: bool = false
 
 var _shake_amount: float = 0.0
 var _pulse_t: float = 0.0
 var _base_sprite_scale: float = 1.75
 var _base_sprite_y: float = 0.0
+var _slash_flip: int = 1
+var _sword_sprite: Sprite2D
+var _sword_swing_timer: float = 0.0
+var _sword_swing_dir: int = 1
+var _glow_halo: Sprite2D
 
 
 func _ready() -> void:
 	add_to_group("player")
 	_setup_animations()
+	var halo_mat := CanvasItemMaterial.new()
+	halo_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_glow_halo = Sprite2D.new()
+	_glow_halo.texture = VFXUtil.make_radial_texture(96, Color(1.0, 0.88, 0.35, 0.62), Color(1.0, 0.62, 0.08, 0.0))
+	_glow_halo.material = halo_mat
+	_glow_halo.z_index = -1
+	visuals.add_child(_glow_halo)
+
+	_sword_sprite = Sprite2D.new()
+	_sword_sprite.texture = TEX_LIGHT_SWORD
+	_sword_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sword_sprite.scale = Vector2(1.4, 1.4)
+	_sword_sprite.visible = false
+	visuals.add_child(_sword_sprite)
+	point_light.range_layer_min = -100
+	point_light.range_layer_max = 10
 	point_light.texture = VFXUtil.make_radial_texture(256, Color(1.0, 0.9, 0.65, 1.0), Color(1.0, 0.55, 0.1, 0.0))
 
 
@@ -384,7 +408,7 @@ func _physics_process(delta: float) -> void:
 		if is_on_floor() or can_air_dash:
 			_start_dash(input_dir)
 
-	if not blob_only_mode and Input.is_action_just_pressed("attack_short") and short_cd_timer <= 0.0:
+	if not blob_only_mode and not sword_locked and GameState.has_light_sword and Input.is_action_just_pressed("attack_short") and short_cd_timer <= 0.0:
 		_do_short_attack()
 
 	if not blob_only_mode and Input.is_action_just_pressed("attack_long") and long_cd_timer <= 0.0:
@@ -407,12 +431,15 @@ func _physics_process(delta: float) -> void:
 			coyote_timer -= delta
 			velocity.y = minf(MAX_FALL_SPEED, velocity.y + GRAVITY * delta)
 
-		# Horizontal movement
-		if input_dir != 0.0:
-			var movement_speed := CAVE_CRAWL_SPEED if blob_only_mode else SPEED
-			velocity.x = move_toward(velocity.x, input_dir * movement_speed, ACCEL * delta)
+		# Horizontal movement (briefly yield to knockback for crisp hit feel)
+		if knockback_timer <= 0.0:
+			if input_dir != 0.0:
+				var movement_speed := CAVE_CRAWL_SPEED if blob_only_mode else SPEED
+				velocity.x = move_toward(velocity.x, input_dir * movement_speed, ACCEL * delta)
+			else:
+				velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
 		else:
-			velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
+			velocity.x = move_toward(velocity.x, 0.0, 420.0 * delta)
 
 		# Jump & Double Jump
 		if not blob_only_mode and jump_buffer_timer > 0.0:
@@ -449,6 +476,10 @@ func _update_timers(delta: float) -> void:
 		long_cd_timer -= delta
 	if invuln_timer > 0.0:
 		invuln_timer -= delta
+	if knockback_timer > 0.0:
+		knockback_timer -= delta
+	if _sword_swing_timer > 0.0:
+		_sword_swing_timer -= delta
 
 
 func _update_camera_shake(delta: float) -> void:
@@ -476,9 +507,32 @@ func _update_visuals(delta: float) -> void:
 	else:
 		_update_standard_sprite(delta)
 
-	point_light.texture_scale = 1.65 if blob_only_mode else 1.0
-	point_light.energy = (1.55 if blob_only_mode else 1.25) + sin(_pulse_t * 4.0) * 0.12
+	point_light.texture_scale = 1.65 if blob_only_mode else 1.45
+	point_light.energy = (1.55 if blob_only_mode else 1.45) + sin(_pulse_t * 4.0) * 0.12
+	if _glow_halo:
+		_glow_halo.visible = not blob_only_mode
+		var hs := (_base_sprite_scale / 1.75) * (0.95 + sin(_pulse_t * 3.8) * 0.07)
+		_glow_halo.scale = Vector2(hs, hs)
+		_glow_halo.position = Vector2(0.0, _base_sprite_y)
+		_glow_halo.modulate.a = 0.72 + sin(_pulse_t * 4.5) * 0.12
 	visuals.modulate.a = 0.45 if invuln_timer > 0.0 and int(_pulse_t * 24.0) % 2 == 0 else 1.0
+
+	if _sword_sprite:
+		var show_sword := (not blob_only_mode) and (not sword_locked) and GameState.has_light_sword and (_sword_swing_timer > 0.0)
+		_sword_sprite.visible = show_sword
+		if show_sword:
+			var u := 1.0 - clampf(_sword_swing_timer / 0.18, 0.0, 1.0)
+			var swing_ease := 1.0 - pow(1.0 - u, 2.5)
+			# Full 180-degree sweep (-90 deg to +90 deg) pivoting from the hilt
+			var a_start := -PI * 0.5 * float(_sword_swing_dir)
+			var a_end := PI * 0.5 * float(_sword_swing_dir)
+			var ang := lerpf(a_start, a_end, swing_ease) * float(facing)
+			_sword_sprite.flip_h = facing < 0
+			_sword_sprite.offset = Vector2(facing * 6.0, -6.0)
+			_sword_sprite.rotation = ang + (facing * 0.785)
+			_sword_sprite.position = Vector2(facing * 4.0, _base_sprite_y)
+			_sword_sprite.scale = Vector2(2.25, 2.25)
+			_sword_sprite.modulate.a = 1.0 if u < 0.72 else lerpf(1.0, 0.0, (u - 0.72) / 0.28)
 
 
 func _update_standard_sprite(delta: float) -> void:
@@ -514,13 +568,33 @@ func _start_dash(input_dir: float) -> void:
 	VFXUtil.spawn_burst(get_parent(), global_position, Color(1.0, 0.9, 0.45), 14, 130.0)
 
 
+func unlock_sword() -> void:
+	sword_locked = false
+	GameState.has_light_sword = true
+	if _sword_sprite:
+		_sword_sprite.scale = Vector2(1.9, 1.9)
+
+
 func _do_short_attack() -> void:
 	short_cd_timer = SHORT_ATTACK_CD
+	_sword_swing_dir = _slash_flip
+	_sword_swing_timer = 0.18
 	var slash := LightSlashScene.instantiate()
 	slash.direction = facing
-	slash.global_position = global_position + Vector2(facing * 12, 0)
+	slash.swing_flip = _slash_flip
+	_slash_flip *= -1
+	slash.slash_scale = minf(1.35, _base_sprite_scale / 1.75)
+	slash.global_position = global_position + Vector2(facing * 6.0 * slash.slash_scale, _base_sprite_y * 0.45)
 	get_parent().add_child(slash)
+	visuals.scale = Vector2(1.18, 0.88)
 	SoundFX.play_slash()
+
+
+func on_attack_hit(hit_dir: int, strength: float = 1.0) -> void:
+	shake_camera(4.2 * strength)
+	if not is_dashing:
+		velocity.x = -hit_dir * 135.0 * strength
+		knockback_timer = maxf(knockback_timer, 0.09)
 
 
 func _do_long_attack() -> void:
@@ -545,14 +619,18 @@ func take_damage(amount: int, knockback: Vector2 = Vector2.ZERO) -> void:
 		return
 	GameState.damage_player(amount)
 	SoundFX.play_player_hurt()
-	shake_camera(6.5)
-	VFXUtil.spawn_burst(get_parent(), global_position, Color(1.0, 0.35, 0.25), 14, 120.0)
+	shake_camera(8.5)
+	visuals.scale = Vector2(1.3, 0.72)
+	VFXUtil.spawn_burst(get_parent(), global_position, Color(1.0, 0.35, 0.25), 16, 130.0)
 	if GameState.hp <= 0:
 		_die()
 		return
 	invuln_timer = 0.95
+	knockback_timer = 0.18
 	if knockback != Vector2.ZERO:
 		velocity = knockback
+	else:
+		velocity = Vector2(-facing * 200.0, -150.0)
 
 
 func _die() -> void:

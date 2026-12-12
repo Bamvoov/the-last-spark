@@ -5,4 +5,4 @@
 [node name="Level1_DeepCave" type="Node2D"]
 script = ExtResource("1")
 level_index = 1
-ambient_color = Color(0.28, 0.24, 0.38, 1)
+ambient_color = Color(0.08, 0.08, 0.11, 1)

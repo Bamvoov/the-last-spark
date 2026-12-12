@@ -2,7 +2,7 @@ extends "res://scripts/levels/LevelBase.gd"
 
 const CAVE_ART := preload("res://initial-cave.png")
 const CAVE_LIGHT := preload("res://shaders/intro_cave_light.gdshader")
-const SHARD_POSITION := Vector2(720, 288)
+const SHARD_POSITION := Vector2(450, 288)
 const GOLD := Color(1, 0.78, 0.33)
 const FLOOR_Y := 304.0
 const FALL_START := Vector2(39, -26)

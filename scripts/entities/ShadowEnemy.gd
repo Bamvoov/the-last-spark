@@ -13,6 +13,8 @@ var _start_pos: Vector2
 var _t: float = 0.0
 var _shoot_timer: float = 1.2
 var _flash_timer: float = 0.0
+var _hit_stun: float = 0.0
+var _wisp_kb: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
@@ -25,6 +27,8 @@ func _physics_process(delta: float) -> void:
 	_t += delta
 	if _flash_timer > 0.0:
 		_flash_timer -= delta
+	if _hit_stun > 0.0:
+		_hit_stun -= delta
 
 	if enemy_type == "crawler":
 		_process_crawler(delta)
@@ -38,14 +42,20 @@ func _physics_process(delta: float) -> void:
 func _process_crawler(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y += 900.0 * delta
-	velocity.x = _dir * patrol_speed
+	if _hit_stun > 0.0:
+		velocity.x = move_toward(velocity.x, 0.0, 480.0 * delta)
+	else:
+		velocity.x = _dir * patrol_speed
 	move_and_slide()
 
-	if is_on_wall() or absf(global_position.x - _start_pos.x) > patrol_range:
+	if _hit_stun <= 0.0 and (is_on_wall() or absf(global_position.x - _start_pos.x) > patrol_range):
 		_dir *= -1
 
 
 func _process_wisp(delta: float) -> void:
+	if _wisp_kb.length() > 4.0:
+		_start_pos += _wisp_kb * delta
+		_wisp_kb = _wisp_kb.move_toward(Vector2.ZERO, 520.0 * delta)
 	global_position.y = _start_pos.y + sin(_t * 2.4) * 14.0
 	global_position.x = _start_pos.x + cos(_t * 1.1) * 24.0
 
@@ -73,8 +83,11 @@ func _check_player_touch() -> void:
 func take_damage(amount: int, knockback: Vector2 = Vector2.ZERO) -> void:
 	hp -= amount
 	_flash_timer = 0.14
+	_hit_stun = 0.2
 	if enemy_type == "crawler":
-		velocity += knockback * 0.7
+		velocity = knockback
+	else:
+		_wisp_kb = knockback * 0.65
 	if hp <= 0:
 		GameState.restore_energy(15.0)
 		VFXUtil.spawn_burst(get_parent(), global_position, Color(0.7, 0.25, 0.9), 14, 120.0)

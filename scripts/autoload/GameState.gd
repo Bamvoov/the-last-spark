@@ -35,6 +35,7 @@ var hp: int = 5
 var max_energy: float = 100.0
 var energy: float = 100.0
 
+var has_light_sword: bool = false
 var boss_active: bool = false
 
 
@@ -45,6 +46,7 @@ func start_new_game() -> void:
 	max_hp = 5
 	hp = max_hp
 	energy = max_energy
+	has_light_sword = false
 	boss_active = false
 	load_level(0)
 
@@ -54,6 +56,7 @@ func load_level(index: int) -> void:
 	level_shards = 0
 	hp = max_hp
 	energy = max_energy
+	has_light_sword = false
 	boss_active = false
 	get_tree().change_scene_to_file(LEVEL_PATHS[current_level_index])
 
