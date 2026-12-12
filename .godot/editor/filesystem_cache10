@@ -1,5 +1,5 @@
 78098b89c88a74ebe8c20117b8754620
-::res://::1797062012
+::res://::1797063117
 Forest scene stage 1 final.png::CompressedTexture2D::4607178160829165244::1797057976::1797057976::1::::<><><>0<>0<>0c1e16365d6da4c4be720be2a1b7d25b<>res://.godot/imported/Forest scene stage 1 final.png-af6ec6f667cd30eea1f9471991e9d1ab.ctex::
 initial-cave.png::CompressedTexture2D::3387321463700456545::1797005838::1797006042::1::::<><><>0<>0<>f64a04201ae798e47ce34f30981b5786<>res://.godot/imported/initial-cave.png-515454f6bf8df148bc867abd765529c9.ctex::
 initial-sprite-landing.jpeg::CompressedTexture2D::4791019454546681414::1797062131::1797062279::1::::<><><>0<>0<>8da801c3b15a64c9419442ee5362911b<>res://.godot/imported/initial-sprite-landing.jpeg-eef64b908df5afcd3ec69ba1bb65780b.ctex::
@@ -7,13 +7,24 @@ light-sprite.png::CompressedTexture2D::8283145486313947343::1797062172::17970622
 light-sword.jpeg::CompressedTexture2D::3573111092205335642::1797062212::1797062279::1::::<><><>0<>0<>69d67dedfebe732928a5c1456921d339<>res://.godot/imported/light-sword.jpeg-825ede1695cea9734eff12db2e99e9cb.ctex::
 mountain-level1.png::CompressedTexture2D::8958233165494867144::1797062238::1797062280::1::::<><><>0<>0<>9a3c41c6d33750dad76ef46d3e218fd9<>res://.godot/imported/mountain-level1.png-28ea59aa269b83ea2c984efe778ff00b.ctex::
 node_2d.tscn::PackedScene::4093338310985056157::1797015546::0::1::::<><><>0<>0<><>::
-platform-level1.png::CompressedTexture2D::8706660932684133879::1797060899::1797060987::1::::<><><>0<>0<>2b1b2b41a467c1ebc8433fe3d4499b13<>res://.godot/imported/platform-level1.png-9d44bda99042542c0441da3ba949dd9b.ctex::
+platform-level1.png::CompressedTexture2D::8706660932684133879::1797062823::1797063117::1::::<><><>0<>0<>2b1b2b41a467c1ebc8433fe3d4499b13<>res://.godot/imported/platform-level1.png-9d44bda99042542c0441da3ba949dd9b.ctex::
 README.md::TextFile::-1::1796989374::0::1::::<><><>0<>0<><>::
-Spider attack-1.png::CompressedTexture2D::5001197550999948717::1797061840::1797062012::1::::<><><>0<>0<>cb90072a16002784998bb4e5d9c591eb<>res://.godot/imported/Spider attack-1.png-9c7b81fde459935d7c523e179779bf71.ctex::
-Spider-Sprite-level1.png::CompressedTexture2D::32851770520466871::1797057976::1797057976::1::::<><><>0<>0<>5555d7cb1102d9e14d93d2a3be04cd26<>res://.godot/imported/Spider-Sprite-level1.png-d0fcb20a4b166f62d2506afcf21d4ffa.ctex::
-stuck-light-sword.png::CompressedTexture2D::4160920489461858878::1797057976::1797057976::1::::<><><>0<>0<>426421b6c2f59c6c1a96880669d61314<>res://.godot/imported/stuck-light-sword.png-2ebf2c21970cf753abc707d2bafd77af.ctex::
+Spider attack-1.png::CompressedTexture2D::5001197550999948717::1797062860::1797063116::1::::<><><>0<>0<>cb90072a16002784998bb4e5d9c591eb<>res://.godot/imported/Spider attack-1.png-9c7b81fde459935d7c523e179779bf71.ctex::
+Spider-Sprite-level1.png::CompressedTexture2D::32851770520466871::1797062927::1797063117::1::::<><><>0<>0<>5555d7cb1102d9e14d93d2a3be04cd26<>res://.godot/imported/Spider-Sprite-level1.png-d0fcb20a4b166f62d2506afcf21d4ffa.ctex::
+stuck-light-sword.png::CompressedTexture2D::4160920489461858878::1797062896::1797063117::1::::<><><>0<>0<>426421b6c2f59c6c1a96880669d61314<>res://.godot/imported/stuck-light-sword.png-2ebf2c21970cf753abc707d2bafd77af.ctex::
 ::res://assets/::1796997119
-::res://assets/sprites/::1797057976
+::res://assets/sprites/::1797063075
+::res://assets/sprites/enemies/::1797063075
+::res://assets/sprites/enemies/spider/::1797063116
+attack_0.png::CompressedTexture2D::6113992798732904728::1797063097::1797063116::1::::<><><>0<>0<>e233436edaf435f971c87828cc74978f<>res://.godot/imported/attack_0.png-1b54c304882506186643f1b5c7eceb64.ctex::
+attack_1.png::CompressedTexture2D::728082004825010681::1797063097::1797063116::1::::<><><>0<>0<>e620146631a5b659a60b4faed22b2b63<>res://.godot/imported/attack_1.png-bcc7db8e3c616bd9cd14391f99a721a2.ctex::
+attack_2.png::CompressedTexture2D::1758252127223092677::1797063097::1797063116::1::::<><><>0<>0<>5fe61941fe6634b14b7ce753a93def86<>res://.godot/imported/attack_2.png-876291abfee080aaccef5dae097bbcd8.ctex::
+attack_3.png::CompressedTexture2D::7488924270741007090::1797063097::1797063116::1::::<><><>0<>0<>ff4b2856bfda175e200cc95b3f9e21d2<>res://.godot/imported/attack_3.png-df1ae6cb2f3c54fc0d8bb425d1e75a95.ctex::
+attack_4.png::CompressedTexture2D::9145471763562381290::1797063097::1797063116::1::::<><><>0<>0<>d30c0dd40183e65f6603c7897d6ca041<>res://.godot/imported/attack_4.png-42331d14c173ca535e4cefabde406f44.ctex::
+walk_0.png::CompressedTexture2D::2409444528021352228::1797063075::1797063116::1::::<><><>0<>0<>04b89d84acb7ca206c30bc62fa0a32c4<>res://.godot/imported/walk_0.png-1e039714587d0b7d3c7f8aa0aac33e09.ctex::
+walk_1.png::CompressedTexture2D::7789397134805378188::1797063075::1797063116::1::::<><><>0<>0<>91dc7278d07b45060d953af44ee5e199<>res://.godot/imported/walk_1.png-7e738f41a17c790b36853219ac8074a4.ctex::
+walk_2.png::CompressedTexture2D::958212907354335566::1797063075::1797063116::1::::<><><>0<>0<>9d1515d47b1944a56f4224994c0bf364<>res://.godot/imported/walk_2.png-57d9dd46243d699d3f70a0a7fa60f0af.ctex::
+walk_3.png::CompressedTexture2D::3674148753770541647::1797063075::1797063116::1::::<><><>0<>0<>60ec66c03fba69bbd811f8ac919acba9<>res://.godot/imported/walk_3.png-5db998305b92a4210a528f772ee9ca56.ctex::
 ::res://assets/sprites/player/::1797057976
 cave_blob.png::CompressedTexture2D::8967575563763931553::1797057976::1797057976::1::::<><><>0<>0<>7dc3d8c240819dca0a875b33d84a51fe<>res://.godot/imported/cave_blob.png-0592f9e6ffb6106a7fbc9e48d6e1868a.ctex::
 dash_0.png::CompressedTexture2D::1660555010763350559::1796997137::1796997167::1::::<><><>0<>0<>e4a3477cf08215f922bf627b23e8c1b3<>res://.godot/imported/dash_0.png-bf5bf94b72f40f52ec0a4e673bab9353.ctex::
@@ -1005,13 +1016,14 @@ Branch.png::CompressedTexture2D::7546321825409264887::1771853674::1797004590::1:
 FG_Leaves.png::CompressedTexture2D::8079252073554113129::1771853674::1797004590::1::::<><><>0<>0<>e73c2192f057a568ad74899e768f511c<>res://.godot/imported/FG_Leaves.png-6b475a7c0163cdf6f7a8351366a24ba0.ctex::
 Trunk.png::CompressedTexture2D::4464255752110719675::1771853674::1797004590::1::::<><><>0<>0<>5828e21cc9cf620f4c6df837acd3dbfe<>res://.godot/imported/Trunk.png-879a497c49388d8f5aa5bdca7f7cb7a9.ctex::
 ::res://scenes/::1796995028
-::res://scenes/entities/::1797057976
+::res://scenes/entities/::1797063134
 BossUmbralEclipse.tscn::PackedScene::-1::1796994939::0::1::::<><><>0<>0<><>::res://scripts/entities/BossUmbralEclipse.gd
 HazardSpikes.tscn::PackedScene::-1::1796994939::0::1::::<><><>0<>0<><>::res://scripts/entities/HazardSpikes.gd
 LevelExit.tscn::PackedScene::-1::1796994939::0::1::::<><><>0<>0<><>::res://scripts/entities/LevelExit.gd
 LightSwordPickup.tscn::PackedScene::-1::1797057976::0::1::::<><><>0<>0<><>::res://scripts/entities/LightSwordPickup.gd
 ShadowEnemy.tscn::PackedScene::-1::1796994939::0::1::::<><><>0<>0<><>::res://scripts/entities/ShadowEnemy.gd
 ShadowOrb.tscn::PackedScene::-1::1796994939::0::1::::<><><>0<>0<><>::res://scripts/entities/ShadowOrb.gd
+SpiderEnemy.tscn::PackedScene::-1::1797063134::0::1::::<><><>0<>0<><>::res://scripts/entities/SpiderEnemy.gd
 SunShard.tscn::PackedScene::-1::1796994939::0::1::::<><><>0<>0<><>::res://scripts/entities/SunShard.gd
 ::res://scenes/levels/::1797057976
 Ending_Dawn.tscn::PackedScene::-1::1796995005::0::1::::<><><>0<>0<><>::res://scripts/levels/EndingDawn.gd
@@ -1030,18 +1042,19 @@ MainMenu.tscn::PackedScene::-1::1796995028::0::1::::<><><>0<>0<><>::res://script
 ::res://scripts/autoload/::1797057976
 GameState.gd::GDScript::508555520832999963::1797057976::0::1::::<>Node<><>0<>0<><>::
 SoundFX.gd::GDScript::2086507847108691403::1796994850::0::1::::<>Node<><>0<>0<><>::
-::res://scripts/entities/::1797057976
+::res://scripts/entities/::1797063134
 BossUmbralEclipse.gd::GDScript::5030256326180948091::1796994931::0::1::::<>CharacterBody2D<><>0<>0<><>::
 HazardSpikes.gd::GDScript::8767926014720408936::1796994931::0::1::::<>Area2D<><>0<>0<><>::
 LevelExit.gd::GDScript::4132718055359303123::1797006039::0::1::::<>Area2D<><>0<>0<><>::
 LightSwordPickup.gd::GDScript::1745198450022798984::1797057976::0::1::::<>Area2D<><>0<>0<><>::
 ShadowEnemy.gd::GDScript::1211744095089959484::1797057976::0::1::::<>CharacterBody2D<><>0<>0<><>::
 ShadowOrb.gd::GDScript::8815719428918241168::1796994931::0::1::::<>Area2D<><>0<>0<><>::
+SpiderEnemy.gd::GDScript::1484774100546428366::1797063134::0::1::::<>CharacterBody2D<><>0<>0<><>::
 SunShard.gd::GDScript::6635951892488600504::1796994931::0::1::::<>Area2D<><>0<>0<><>::
 ::res://scripts/levels/::1797057976
 EndingDawn.gd::GDScript::7967141287034240319::1796994999::0::1::::<>Node2D<><>0<>0<><>::
 Level0_InitialCave.gd::GDScript::1685360298974209159::1797057976::0::1::::<>Node2D<><>0<>0<><>::
-Level1_DeepCave.gd::GDScript::1450193286801096760::1797060853::0::1::::<>Node2D<><>0<>0<><>::
+Level1_DeepCave.gd::GDScript::1450193286801096760::1797063134::0::1::::<>Node2D<><>0<>0<><>::
 Level2_Caverns.gd::GDScript::3555981692195416774::1797057976::0::1::::<>Node2D<><>0<>0<><>::
 Level3_NightForest.gd::GDScript::7098338155105834588::1797057976::0::1::::<>Node2D<><>0<>0<><>::
 LevelBase.gd::GDScript::7179128627674466000::1797057976::0::1::::<>Node2D<><>0<>0<><>::
