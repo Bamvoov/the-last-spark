@@ -1,0 +1,94 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://sword animation/SwordInRock.gd" id="1"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_interact"]
+radius = 34.0
+
+[sub_resource type="GDScript" id="GDScript_pedestal"]
+script/source = "extends Node2D
+
+func _draw() -> void:
+	var stone := PackedVector2Array([
+		Vector2(-24, 0),
+		Vector2(-19, -12),
+		Vector2(-8, -16),
+		Vector2(6, -15),
+		Vector2(19, -9),
+		Vector2(24, 0),
+	])
+	draw_colored_polygon(stone, Color(0.24, 0.20, 0.30, 1.0))
+	draw_polyline(stone, Color(0.45, 0.38, 0.54, 0.9), 1.5)
+	# Crack notch where sword is embedded
+	draw_line(Vector2(-4, -14), Vector2(3, -9), Color(0.08, 0.06, 0.12), 2.0)
+	draw_line(Vector2(2, -13), Vector2(7, -7), Color(0.08, 0.06, 0.12), 1.5)
+"
+
+[sub_resource type="GDScript" id="GDScript_sword"]
+script/source = "extends Node2D
+
+func _draw() -> void:
+	# Embedded glowing blade angled slightly inside the rock
+	var blade := PackedVector2Array([
+		Vector2(-2, -10),
+		Vector2(2, -34),
+		Vector2(5, -36),
+		Vector2(6, -32),
+		Vector2(2, -10),
+	])
+	draw_colored_polygon(blade, Color(1.0, 0.97, 0.82, 1.0))
+	draw_line(Vector2(0, -12), Vector2(4, -33), Color(1.0, 0.82, 0.32, 0.95), 1.4)
+	# Crossguard & hilt
+	draw_line(Vector2(-5, -32), Vector2(11, -30), Color(1.0, 0.84, 0.34, 1.0), 3.0)
+	draw_line(Vector2(3, -31), Vector2(4, -40), Color(0.92, 0.72, 0.26, 1.0), 2.4)
+	draw_circle(Vector2(4, -41), 2.2, Color(1.0, 0.96, 0.76, 1.0))
+"
+
+[sub_resource type="GDScript" id="GDScript_prompt"]
+script/source = "extends Node2D
+
+func _draw() -> void:
+	# Outer glow aura
+	draw_circle(Vector2.ZERO, 13.0, Color(1.0, 0.84, 0.32, 0.28))
+	var box := Rect2(-8, -8, 16, 16)
+	draw_rect(box, Color(0.14, 0.12, 0.18, 0.94), true)
+	draw_rect(box, Color(1.0, 0.88, 0.45, 0.95), false, 1.5)
+"
+
+[node name="SwordInRock" type="Area2D"]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("1")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -14)
+shape = SubResource("CircleShape2D_interact")
+
+[node name="RockPedestal" type="Node2D" parent="."]
+script = SubResource("GDScript_pedestal")
+
+[node name="GlowHalo" type="Sprite2D" parent="."]
+position = Vector2(2, -24)
+
+[node name="SwordVisual" type="Node2D" parent="."]
+script = SubResource("GDScript_sword")
+
+[node name="PointLight2D" type="PointLight2D" parent="."]
+position = Vector2(2, -26)
+color = Color(1, 0.86, 0.4, 1)
+energy = 1.2
+
+[node name="PromptE" type="Node2D" parent="."]
+position = Vector2(0, -48)
+script = SubResource("GDScript_prompt")
+
+[node name="KeyLabel" type="Label" parent="PromptE"]
+offset_left = -8.0
+offset_top = -9.0
+offset_right = 8.0
+offset_bottom = 9.0
+theme_override_colors/font_color = Color(1, 0.95, 0.72, 1)
+theme_override_font_sizes/font_size = 10
+text = "E"
+horizontal_alignment = 1
+vertical_alignment = 1
