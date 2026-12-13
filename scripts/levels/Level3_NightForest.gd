@@ -2,10 +2,17 @@ extends "res://scripts/levels/LevelBase.gd"
 
 const TREE_TEX := preload("res://level3-tree.png")
 const GREYSCALE_SHADER := preload("res://shaders/greyscale.gdshader")
+const BossPhase1Scene := preload("res://scenes/entities/BossUmbralEclipse.tscn")
+const BossPhase2Scene := preload("res://scenes/entities/NightForestBossPhase2.tscn")
+const FinaleScene := preload("res://scripts/levels/TreeFinale.gd")
 
 var _bg_mat: ShaderMaterial
 var _bg_mod: CanvasModulate
 var _wind_layer: Node2D
+var _arena_wall_shape: CollisionShape2D
+var _boss_p1: CharacterBody2D
+var _boss_p2: CharacterBody2D
+var _encounter_started: bool = false
 var _wind_t: float = 0.0
 var _gusts: Array[Dictionary] = []
 var _leaves: Array[Dictionary] = []
@@ -103,8 +110,16 @@ func _build_level() -> void:
 	add_solid_block(level_width, -160, 32, 560, null, null)
 	add_solid_block(0, 308, level_width, 64, null, null)
 
-	# Final Sun Gate at the base of the Great Tree in the distance
-	add_exit(Vector2(1524, 276), false)
+	# Final Sun Gate at the base of the Great Tree (unlocks when boss falls)
+	var ex := LevelExitScene.instantiate()
+	ex.requires_boss = true
+	ex.required_shards = 0
+	ex.position = Vector2(1524, 276)
+	add_child(ex)
+
+	var arena_wall := add_solid_block(912, -160, 28, 560, null, null)
+	_arena_wall_shape = arena_wall.get_child(0) as CollisionShape2D
+	_arena_wall_shape.disabled = true
 
 	spawn_player(Vector2(72, 296))
 	player.set_sprite_scale(2.0)
@@ -112,6 +127,76 @@ func _build_level() -> void:
 	GameState.has_light_strike = true
 	GameState.has_winter_form = true
 	GameState.has_soul_beam = true
+	if GameState.player_evolution == GameState.PlayerEvolution.BASE:
+		GameState.player_evolution = GameState.PlayerEvolution.HALO
+
+	_boss_p1 = BossPhase1Scene.instantiate()
+	_boss_p1.player = player
+	_boss_p1.left = 940.0
+	_boss_p1.entrance_stop_x = 1100.0
+	_boss_p1.entrance_finished.connect(_on_phase1_entrance_finished, CONNECT_ONE_SHOT)
+	_boss_p1.phase2_triggered.connect(_on_phase2_triggered, CONNECT_ONE_SHOT)
+	add_child(_boss_p1)
+
+	_boss_p2 = BossPhase2Scene.instantiate()
+	_boss_p2.position = Vector2(1410.0, 308.0)
+	_boss_p2.arena_min_x = 940.0
+	_boss_p2.arena_max_x = 1530.0
+	_boss_p2.trigger_x = 99999.0
+	_boss_p2.floor_y = 308.0
+	_boss_p2.wait_for_phase1 = true
+	_boss_p2.invincible_last_stand = true
+	_boss_p2.doom_delay = 20.0
+	_boss_p2.max_hp = 16
+	_boss_p2.hud_max_hp = 32
+	_boss_p2.last_stand_triggered.connect(_on_last_stand_cutscene, CONNECT_ONE_SHOT)
+	_boss_p2.defeated.connect(_on_boss_defeated, CONNECT_ONE_SHOT)
+	add_child(_boss_p2)
+
+
+func _physics_process(_delta: float) -> void:
+	if not _encounter_started and player and player.global_position.x >= 1220.0:
+		_encounter_started = true
+		_start_final_boss()
+
+
+func _start_final_boss() -> void:
+	if _arena_wall_shape:
+		_arena_wall_shape.set_deferred("disabled", false)
+	if player:
+		player.set_cutscene_locked(true)
+		player.is_dashing = false
+		player.dash_timer = 0.0
+		player.facing = -1
+		player.set_camera_limits(940, 0, level_width, level_height)
+		var settle := create_tween()
+		settle.tween_property(player, "position:y", 299.0, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if is_instance_valid(_boss_p1):
+		_boss_p1.begin_entrance()
+
+
+func _on_phase1_entrance_finished() -> void:
+	if player:
+		player.set_cutscene_locked(false)
+
+
+func _on_phase2_triggered(transform_pos: Vector2) -> void:
+	if is_instance_valid(_boss_p2):
+		_boss_p2.activate_phase2(transform_pos)
+
+
+func _on_last_stand_cutscene() -> void:
+	var finale := FinaleScene.new()
+	finale.position.x = 940.0
+	add_child(finale)
+	finale.begin(player, _boss_p2, _bg_mat, _bg_mod, get_node_or_null("HUD"))
+
+
+func _on_boss_defeated() -> void:
+	if _arena_wall_shape:
+		_arena_wall_shape.set_deferred("disabled", true)
+	if player:
+		player.set_camera_limits(0, 0, level_width, level_height)
 
 
 func _setup_wind_and_leaves() -> void:

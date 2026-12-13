@@ -37,6 +37,14 @@ const TEX_BEAM_1 := preload("res://assets/sprites/player_winter/beam_1.png")
 const TEX_BEAM_2 := preload("res://assets/sprites/player_winter/beam_2.png")
 const TEX_BEAM_3 := preload("res://assets/sprites/player_winter/beam_3.png")
 const TEX_BEAM_4 := preload("res://assets/sprites/player_winter/beam_4.png")
+const TEX_HALO_IDLE := preload("res://assets/sprites/player_halo/idle.png")
+const TEX_HALO_MOVE_1 := preload("res://assets/sprites/player_halo/move_1.png")
+const TEX_HALO_MOVE_2 := preload("res://assets/sprites/player_halo/move_2.png")
+const TEX_HALO_JUMP := preload("res://assets/sprites/player_halo/jump.png")
+const TEX_WINGED_IDLE := preload("res://assets/sprites/player_winged_halo/idle.png")
+const TEX_WINGED_MOVE_1 := preload("res://assets/sprites/player_winged_halo/move_1.png")
+const TEX_WINGED_MOVE_2 := preload("res://assets/sprites/player_winged_halo/move_2.png")
+const TEX_WINGED_JUMP := preload("res://assets/sprites/player_winged_halo/jump.png")
 const TEX_LIGHT_SWORD := preload("res://assets/sprites/props/light_sword.png")
 const CAVE_BLOB_ATLAS := preload("res://assets/sprites/player/cave_blob.png")
 const CAVE_CRAWL_SPEED := 69.375
@@ -69,6 +77,7 @@ const TEX_BLOB_IDLE_3 := preload("res://assets/sprites/player_blob/blob_3.png")
 
 var blob_only_mode: bool = false
 var sword_locked: bool = false
+var last_stand: bool = false
 var _cave_descent_active: bool = false
 var _cave_sprite: AnimatedSprite2D
 var _cave_floor: StaticBody2D
@@ -102,6 +111,10 @@ var can_air_dash: bool = true
 
 var short_cd_timer: float = 0.0
 var long_cd_timer: float = 0.0
+@export var max_charges: int = 3
+@export var recharge_time: float = 5.0
+var current_charges: int = 3
+var _magic_recharge_timer: float = 0.0
 var invuln_timer: float = 0.0
 var knockback_timer: float = 0.0
 var _pull_locked: bool = false
@@ -125,6 +138,10 @@ var _glow_halo: Sprite2D
 
 func _ready() -> void:
 	add_to_group("player")
+	current_charges = max_charges
+	_magic_recharge_timer = 0.0
+	GameState.update_magic_state(current_charges, max_charges, 0.0)
+	GameState.evolution_changed.connect(_on_evolution_changed)
 	_setup_animations()
 	var halo_mat := CanvasItemMaterial.new()
 	halo_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -198,6 +215,9 @@ func _setup_animations() -> void:
 	sf.add_frame("winter_beam", TEX_BEAM_3)
 	sf.add_frame("winter_beam", TEX_BEAM_4)
 
+	_add_evolution_anims(sf, "halo_", TEX_HALO_IDLE, TEX_HALO_MOVE_1, TEX_HALO_MOVE_2, TEX_HALO_JUMP)
+	_add_evolution_anims(sf, "winged_halo_", TEX_WINGED_IDLE, TEX_WINGED_MOVE_1, TEX_WINGED_MOVE_2, TEX_WINGED_JUMP)
+
 	sf.add_animation("blob_fall")
 	sf.set_animation_speed("blob_fall", 8.0)
 	sf.set_animation_loop("blob_fall", true)
@@ -247,7 +267,33 @@ func begin_cave_descent(dungeon_floor: StaticBody2D, initial_velocity := Vector2
 	trail_particles.scale_amount_max = 1.15
 	trail_particles.color.a = 0.33
 	point_light.hide()
+	_build_cave_visuals()
+	_cave_sprite.rotation = Vector2.DOWN.angle_to(velocity)
+	play_cave_pose(&"fall")
 
+
+func collapse_to_spark() -> void:
+	set_cutscene_locked(true)
+	is_dashing = false
+	invuln_timer = 0.0
+	blob_only_mode = true
+	_cave_collecting = true
+	anim_sprite.hide()
+	if _sword_sprite:
+		_sword_sprite.hide()
+	if _glow_halo:
+		_glow_halo.hide()
+	trail_particles.emitting = false
+	visuals.rotation = 0.0
+	visuals.scale = Vector2.ONE
+	if not is_instance_valid(_cave_sprite):
+		_build_cave_visuals()
+	_cave_sprite.show()
+	_cave_sprite.rotation = 0.0
+	play_cave_pose(&"squash")
+
+
+func _build_cave_visuals() -> void:
 	var glow := Sprite2D.new()
 	glow.texture = VFXUtil.make_radial_texture(50, Color(1.0, 0.79, 0.29, 0.55), Color(1.0, 0.65, 0.16, 0.0))
 	var unshaded := CanvasItemMaterial.new()
@@ -268,9 +314,7 @@ func begin_cave_descent(dungeon_floor: StaticBody2D, initial_velocity := Vector2
 	_cave_sprite.sprite_frames = frames
 	_cave_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_cave_sprite.material = unshaded
-	_cave_sprite.rotation = Vector2.DOWN.angle_to(velocity)
 	visuals.add_child(_cave_sprite)
-	play_cave_pose(&"fall")
 
 
 func _add_cave_animation(frames: SpriteFrames, pose: StringName, row: int, columns: Array[int], fps: float, loop := true) -> void:
@@ -503,6 +547,7 @@ func _physics_process(delta: float) -> void:
 	_pulse_t += delta
 	_update_timers(delta)
 	_update_camera_shake(delta)
+	_update_magic_recharge(delta)
 	GameState.restore_energy(ENERGY_REGEN * delta)
 
 	if Input.is_action_just_pressed("restart"):
@@ -720,6 +765,41 @@ func _update_visuals(delta: float) -> void:
 			_sword_sprite.modulate.a = 1.0 if u < 0.72 else lerpf(1.0, 0.0, (u - 0.72) / 0.28)
 
 
+func _add_evolution_anims(sf: SpriteFrames, prefix: String, idle_tex: Texture2D, move1_tex: Texture2D, move2_tex: Texture2D, jump_tex: Texture2D) -> void:
+	sf.add_animation(prefix + "idle")
+	sf.set_animation_speed(prefix + "idle", 1.0)
+	sf.set_animation_loop(prefix + "idle", false)
+	sf.add_frame(prefix + "idle", idle_tex)
+
+	sf.add_animation(prefix + "move")
+	sf.set_animation_speed(prefix + "move", 10.0)
+	sf.set_animation_loop(prefix + "move", true)
+	sf.add_frame(prefix + "move", move1_tex)
+	sf.add_frame(prefix + "move", move2_tex)
+
+	sf.add_animation(prefix + "jump")
+	sf.set_animation_speed(prefix + "jump", 8.0)
+	sf.set_animation_loop(prefix + "jump", true)
+	sf.add_frame(prefix + "jump", jump_tex)
+
+	sf.add_animation(prefix + "dash")
+	sf.set_animation_speed(prefix + "dash", 12.0)
+	sf.set_animation_loop(prefix + "dash", true)
+	sf.add_frame(prefix + "dash", TEX_WINTER_DASH)
+
+	sf.add_animation(prefix + "beam")
+	sf.set_animation_speed(prefix + "beam", 16.0)
+	sf.set_animation_loop(prefix + "beam", false)
+	for b_tex: Texture2D in [TEX_BEAM_0, TEX_BEAM_1, TEX_BEAM_2, TEX_BEAM_3, TEX_BEAM_4]:
+		sf.add_frame(prefix + "beam", b_tex)
+
+
+func _on_evolution_changed(_evo: int) -> void:
+	if get_parent():
+		VFXUtil.spawn_burst(get_parent(), global_position + Vector2(0, _base_sprite_y), Color(1.0, 0.94, 0.52), 24, 140.0)
+	_update_visuals(0.016)
+
+
 func _update_standard_sprite(delta: float) -> void:
 	anim_sprite.visible = true
 	anim_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -727,31 +807,40 @@ func _update_standard_sprite(delta: float) -> void:
 	var flash := clampf((dash_timer - (DASH_DURATION - 0.05)) / 0.05, 0.0, 1.0) if is_dashing else 0.0
 	anim_sprite.self_modulate = Color(1.0 + flash * 0.7, 1.0 + flash * 0.45, 1.0)
 	var winter := GameState.has_winter_form
+	var prefix := ""
+	if winter:
+		match GameState.player_evolution:
+			GameState.PlayerEvolution.WINGED_HALO: prefix = "winged_halo_"
+			GameState.PlayerEvolution.HALO: prefix = "halo_"
+			_: prefix = "winter_"
 	var target_scale := _base_sprite_scale * (0.65 if winter else 1.0)
-	var sprite_y := _base_sprite_y - (2.5 if winter else 0.0)
+	var angelic_hover := (-2.5 + sin(_pulse_t * 3.4) * 2.5) if (winter and GameState.player_evolution == GameState.PlayerEvolution.WINGED_HALO) else 0.0
+	var sprite_y := _base_sprite_y - (2.5 if winter else 0.0) + angelic_hover
 	anim_sprite.offset = Vector2(facing * 4.0, 0.0) if (winter and _beam_anim_timer > 0.0) else Vector2.ZERO
 	if winter and _beam_anim_timer > 0.0:
-		if anim_sprite.animation != "winter_beam":
-			anim_sprite.play("winter_beam")
+		var beam_anim := prefix + "beam"
+		if anim_sprite.animation != beam_anim:
+			anim_sprite.play(beam_anim)
 		anim_sprite.rotation = 0.0
 		anim_sprite.position = Vector2(0.0, roundf(sprite_y))
 		anim_sprite.scale = Vector2(target_scale, target_scale)
 	elif is_dashing:
-		var dash_anim := "winter_dash" if winter else "dash"
+		var dash_anim := (prefix + "dash") if winter else "dash"
 		if anim_sprite.animation != dash_anim:
 			anim_sprite.play(dash_anim)
 		anim_sprite.rotation = 0.0
 		anim_sprite.position = Vector2(0.0, sprite_y)
 		anim_sprite.scale = Vector2(1.38, 0.76) * target_scale
 	elif winter and not is_on_floor():
-		if anim_sprite.animation != "winter_jump":
-			anim_sprite.play("winter_jump")
+		var jump_anim := prefix + "jump"
+		if anim_sprite.animation != jump_anim:
+			anim_sprite.play(jump_anim)
 		anim_sprite.rotation = 0.0
 		anim_sprite.position = Vector2(0.0, roundf(sprite_y))
 		if not _cutscene_locked:
 			anim_sprite.scale = Vector2(target_scale, target_scale)
 	elif _cutscene_locked or absf(velocity.x) > 15.0 or not is_on_floor():
-		var move_anim := "winter_move" if winter else "move"
+		var move_anim := (prefix + "move") if winter else "move"
 		if anim_sprite.animation != move_anim:
 			anim_sprite.play(move_anim)
 		anim_sprite.rotation = 0.0 if winter else lerpf(anim_sprite.rotation, facing * 0.16, 16.0 * delta)
@@ -760,7 +849,7 @@ func _update_standard_sprite(delta: float) -> void:
 		if not _cutscene_locked:
 			anim_sprite.scale = Vector2(target_scale, target_scale)
 	else:
-		var idle_anim := "winter_idle" if winter else "idle"
+		var idle_anim := (prefix + "idle") if winter else "idle"
 		if anim_sprite.animation != idle_anim:
 			anim_sprite.play(idle_anim)
 		anim_sprite.rotation = 0.0 if winter else lerpf(anim_sprite.rotation, 0.0, 16.0 * delta)
@@ -902,8 +991,28 @@ func _do_long_attack() -> void:
 	_fire_light_bolt(dir)
 
 
+func _update_magic_recharge(delta: float) -> void:
+	if current_charges >= max_charges:
+		if _magic_recharge_timer != 0.0:
+			_magic_recharge_timer = 0.0
+			GameState.update_magic_state(current_charges, max_charges, 0.0)
+		return
+	_magic_recharge_timer += delta
+	while _magic_recharge_timer >= recharge_time and current_charges < max_charges:
+		_magic_recharge_timer -= recharge_time
+		current_charges += 1
+	if current_charges >= max_charges:
+		_magic_recharge_timer = 0.0
+	GameState.update_magic_state(current_charges, max_charges, _magic_recharge_timer / recharge_time)
+
+
 func _fire_light_bolt(direction: Vector2, soul_beam := false) -> void:
-	if not GameState.use_energy(LONG_ATTACK_COST):
+	if soul_beam:
+		if current_charges < 1:
+			return
+		current_charges -= 1
+		GameState.update_magic_state(current_charges, max_charges, _magic_recharge_timer / recharge_time)
+	elif not GameState.use_energy(LONG_ATTACK_COST):
 		return
 	long_cd_timer = LONG_ATTACK_CD
 	if soul_beam:
@@ -916,7 +1025,8 @@ func _fire_light_bolt(direction: Vector2, soul_beam := false) -> void:
 	var bolt := LightBoltScene.instantiate()
 	bolt.velocity_dir = direction
 	bolt.is_soul_beam = soul_beam
-	bolt.global_position = global_position + direction * 18.0
+	var vertical_lift := Vector2(0.0, -9.0) if direction.y <= 0.25 else Vector2.ZERO
+	bolt.global_position = global_position + vertical_lift + direction * 18.0
 	get_parent().add_child(bolt)
 	SoundFX.play_bolt()
 
@@ -925,6 +1035,10 @@ func take_damage(amount: int, knockback: Vector2 = Vector2.ZERO) -> void:
 	if dead or invuln_timer > 0.0 or is_dashing:
 		return
 	_first_jump_origin_y = INF
+	if last_stand:
+		amount = mini(amount, GameState.hp - 1)
+		if amount <= 0:
+			return
 	GameState.damage_player(amount)
 	SoundFX.play_player_hurt()
 	shake_camera(8.5)

@@ -1,13 +1,35 @@
 extends Node2D
 
+const TEX_WINGED_0 := preload("res://assets/sprites/player_winged_halo/idle.png")
+const TEX_WINGED_1 := preload("res://assets/sprites/player_winged_halo/move_1.png")
+
 var _t: float = 0.0
 var _spark_pos: Vector2 = Vector2(120, 250)
+var _hero: AnimatedSprite2D
 
 
 func _ready() -> void:
 	SoundFX.play_victory()
 	_build_sunset_parallax()
+	_build_hero()
 	_build_ui()
+
+
+func _build_hero() -> void:
+	var sf := SpriteFrames.new()
+	sf.add_animation("fly")
+	sf.set_animation_speed("fly", 6.0)
+	sf.set_animation_loop("fly", true)
+	sf.add_frame("fly", TEX_WINGED_0)
+	sf.add_frame("fly", TEX_WINGED_1)
+
+	_hero = AnimatedSprite2D.new()
+	_hero.sprite_frames = sf
+	_hero.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_hero.scale = Vector2(2.0, 2.0)
+	_hero.position = _spark_pos
+	_hero.play("fly")
+	add_child(_hero)
 
 
 func _build_sunset_parallax() -> void:
@@ -87,10 +109,11 @@ func _process(delta: float) -> void:
 		lerpf(120.0, 320.0, minf(1.0, _t * 0.2)),
 		lerpf(260.0, 115.0, minf(1.0, _t * 0.2)) + sin(_t * 3.0) * 6.0
 	)
+	if _hero:
+		_hero.position = _spark_pos
 	queue_redraw()
 
 
 func _draw() -> void:
-	draw_circle(_spark_pos, 18.0, Color(1.0, 0.85, 0.35, 0.35))
-	draw_circle(_spark_pos, 9.0, Color(1.0, 0.96, 0.75, 0.95))
-	draw_circle(_spark_pos, 4.5, Color(1.0, 1.0, 0.98, 1.0))
+	draw_circle(_spark_pos, 26.0, Color(1.0, 0.85, 0.35, 0.28))
+	draw_circle(_spark_pos, 14.0, Color(1.0, 0.96, 0.75, 0.36))

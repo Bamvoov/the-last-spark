@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/HUD.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/ui/MagicBar.gd" id="2"]
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1")
@@ -27,11 +28,18 @@ theme_override_font_sizes/font_size = 11
 text = "SPARK HP: 5 / 5"
 
 [node name="EnergyBar" type="ProgressBar" parent="MarginContainer/TopRow/LeftBox"]
+visible = false
 custom_minimum_size = Vector2(140, 10)
 layout_mode = 2
 size_flags_horizontal = 0
 value = 100.0
 show_percentage = false
+
+[node name="MagicBar" type="Control" parent="MarginContainer/TopRow/LeftBox"]
+custom_minimum_size = Vector2(78, 4)
+layout_mode = 2
+size_flags_horizontal = 0
+script = ExtResource("2")
 
 [node name="ShardLabel" type="Label" parent="MarginContainer/TopRow/LeftBox"]
 layout_mode = 2

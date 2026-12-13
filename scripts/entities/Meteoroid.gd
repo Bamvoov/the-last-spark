@@ -20,6 +20,7 @@ var _start: Vector2
 var _rush: AudioStreamPlayer2D
 var _age := 0.0
 @export var intense: bool = false
+@export var rotate_to_direction: bool = false
 
 @onready var anim: AnimatedSprite2D = $AnimatedSprite2D
 @onready var light: PointLight2D = $PointLight2D
@@ -43,7 +44,11 @@ func _ready() -> void:
 
 	_landing_pos = landing_position if landing_position.is_finite() else Vector2(_start.x, floor_y)
 	_direction = (_landing_pos - _start).normalized()
-	if _direction.x < -0.01:
+	if rotate_to_direction:
+		anim.offset = Vector2(0.0, -34.0)
+		anim.rotation = _direction.angle() - PI * 0.5
+		anim.play("fall_down")
+	elif _direction.x < -0.01:
 		anim.offset = Vector2(20.0, -22.0)
 		anim.play("fall_diag_left")
 	elif _direction.x > 0.01:
@@ -176,6 +181,7 @@ func _impact(on_ground: bool) -> void:
 			player.shake_camera(1.2 + nearby * (6.0 if intense else 3.2))
 	if get_parent():
 		VFXUtil.spawn_burst(get_parent(), global_position, Color(0.95, 0.42, 1.0) if intense else Color(0.9, 0.32, 1.0), 30 if intense else 18, 215.0 if intense else 120.0)
+	anim.rotation = 0.0
 	anim.offset = Vector2(0.0, -21.0) if on_ground else Vector2.ZERO
 	anim.play("impact")
 	var tw := create_tween()

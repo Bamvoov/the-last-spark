@@ -9,6 +9,7 @@ const MeteoroidScene := preload("res://scenes/entities/Meteoroid.tscn")
 const SnowyFlipPlatformScript := preload("res://scripts/entities/SnowyFlipPlatform.gd")
 
 const PHASE_DURATION := 15.0
+const DIFFICULTY_SCALE := 1.4
 const TRIGGER_X := 140.0
 const PATH_WIDTH := 6500
 const ARENA_WIDTH := 640
@@ -24,8 +25,8 @@ enum BossPhase { WAITING, AWAKENING, PHASE1, ANGRY_TRANSITION, PHASE2, FINISHED 
 @export_range(0.5, 1.0) var spawn_interval_multiplier := 0.8
 
 # Launch times at normal cadence. Late slots are used only if the meteor can land before the wave ends.
-const FIRST := [0.85, 2.15, 3.45, 4.75, 6.05, 7.35, 8.65, 9.95, 11.25, 12.55, 13.85, 15.15, 16.45, 17.75]
-const SECOND := [0.7, 1.4, 2.1, 2.8, 4.1, 5.2, 6.2, 7.3, 8.4, 9.5, 10.6, 11.7, 12.8, 13.9, 15.0, 16.1, 17.2, 18.3, 19.4]
+const FIRST := [0.85, 2.15, 3.45, 4.75, 6.05, 7.35, 8.65, 9.95, 11.25, 12.55, 13.85, 15.15, 16.45, 17.75, 19.05, 20.35, 21.65, 22.95]
+const SECOND := [0.7, 1.4, 2.1, 2.8, 4.1, 5.2, 6.2, 7.3, 8.4, 9.5, 10.6, 11.7, 12.8, 13.9, 15.0, 16.1, 17.2, 18.3, 19.4, 20.5, 21.6, 22.7, 23.8]
 
 var _boss := Watcher.new()
 var _storm := preload("res://scripts/levels/FrozenPassage.gd").new()
@@ -76,12 +77,12 @@ func _process(delta: float) -> void:
 	var schedule := SECOND if second else FIRST
 	_timer_lbl.text = "SURVIVE   %02d" % maxi(0, ceili(PHASE_DURATION - _phase_elapsed))
 	if _next < schedule.size():
-		var normal_time: float = schedule[_next] / 1.15
+		var normal_time: float = (schedule[_next] / 1.15) / DIFFICULTY_SCALE
 		var launch_time := normal_time
 		if normal_time >= intensity_delay:
 			launch_time = intensity_delay + (normal_time - intensity_delay) * spawn_interval_multiplier
 		var intense := launch_time >= intensity_delay
-		var flight_time := 1.55 if _next == 0 else 1.30
+		var flight_time := (1.55 if _next == 0 else 1.30) / DIFFICULTY_SCALE
 		if intense:
 			flight_time /= speed_boost_after_10s
 		if launch_time + flight_time + 0.10 <= PHASE_DURATION:
@@ -376,7 +377,7 @@ func _start_angry_transition() -> void:
 	ice_tw.tween_property(_icicle_floor, "scale:y", 1.0, 0.65).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await ice_tw.finished
 	for plat in _snow_platforms:
-		plat.enable_runner_motion(-72.0, _arena_left - 150.0, _arena_left + 660.0)
+		plat.enable_runner_motion(-72.0 * DIFFICULTY_SCALE, _arena_left - 150.0, _arena_left + 660.0)
 	await get_tree().create_timer(2.5, false).timeout
 	_timer_lbl.add_theme_color_override("font_color", Color("ff87aa"))
 	_begin_wave(BossPhase.PHASE2)
@@ -385,7 +386,7 @@ func _start_angry_transition() -> void:
 func _create_snowy_platform(pos: Vector2, width: float) -> AnimatableBody2D:
 	var body := SnowyFlipPlatformScript.new()
 	body.width = width
-	body.flip_delay = 2.0
+	body.flip_delay = 2.0 / DIFFICULTY_SCALE
 	body.position = pos
 	world_node.add_child(body)
 	return body

@@ -179,6 +179,7 @@ func _recover_shard() -> void:
 	player.buried_movement = false
 	player.set_cutscene_locked(true)
 	GameState.has_soul_beam = true
+	GameState.set_player_evolution(GameState.PlayerEvolution.HALO)
 	GameState.restore_energy(GameState.max_energy)
 	SoundFX.play_shard()
 

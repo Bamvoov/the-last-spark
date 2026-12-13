@@ -2,6 +2,7 @@ extends CanvasLayer
 
 @onready var hp_label: Label = $MarginContainer/TopRow/LeftBox/HPLabel
 @onready var energy_bar: ProgressBar = $MarginContainer/TopRow/LeftBox/EnergyBar
+@onready var magic_bar: Control = $MarginContainer/TopRow/LeftBox/MagicBar
 @onready var shard_label: Label = $MarginContainer/TopRow/LeftBox/ShardLabel
 @onready var level_label: Label = $MarginContainer/TopRow/RightBox/LevelLabel
 @onready var msg_label: Label = $MessageLabel
@@ -20,6 +21,7 @@ func _ready() -> void:
 	msg_label.modulate.a = 0.0
 
 	GameState.stats_changed.connect(_refresh)
+	GameState.magic_changed.connect(_on_magic_changed)
 	GameState.shard_collected.connect(_on_shard_collected)
 	GameState.boss_started.connect(_on_boss_started)
 	GameState.boss_hp_changed.connect(_on_boss_hp_changed)
@@ -58,19 +60,26 @@ func _toggle_pause() -> void:
 func _refresh() -> void:
 	var is_intro := GameState.current_level_index == 0
 	$MarginContainer.visible = not is_intro
-	energy_bar.visible = not is_intro
+	energy_bar.visible = false
+	magic_bar.visible = not is_intro and GameState.has_soul_beam
+	magic_bar.set_magic(GameState.magic_charges, GameState.magic_max_charges, GameState.magic_recharge_progress)
 	shard_label.visible = not is_intro and GameState.current_level_index != 2
 	$MarginContainer/TopRow/RightBox/ControlsHint.visible = GameState.current_level_index != 2
 	$MarginContainer/TopRow/RightBox/ControlsHint.text = (
 		"A/D Move | R Retry"
 		if is_intro
-		else "A/D Move | W/Space Jump x2 | Shift Dash | J Slash | R Retry"
+		else ("A/D Move | W/Space Jump x2 | Shift Dash | J Slash | Q Beam | R Retry" if GameState.has_soul_beam else "A/D Move | W/Space Jump x2 | Shift Dash | J Slash | R Retry")
 	)
 	hp_label.text = "SPARK HP: %d / %d" % [GameState.hp, GameState.max_hp]
 	energy_bar.max_value = GameState.max_energy
 	energy_bar.value = GameState.energy
 	shard_label.text = "SHARDS: %d / %d   (TOTAL: %d / 6)" % [GameState.level_shards, GameState.SHARDS_PER_LEVEL, GameState.total_shards]
 	level_label.text = GameState.LEVEL_NAMES[GameState.current_level_index]
+
+
+func _on_magic_changed(charges: int, max_c: int, progress: float) -> void:
+	magic_bar.visible = GameState.current_level_index != 0 and GameState.has_soul_beam
+	magic_bar.set_magic(charges, max_c, progress)
 
 
 func _on_shard_collected(_lvl: int, _req: int, _tot: int) -> void:

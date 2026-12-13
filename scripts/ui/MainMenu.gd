@@ -60,6 +60,10 @@ func _hop_to(idx: int) -> void:
 		GameState.has_light_sword = idx >= 2
 		GameState.has_light_strike = idx >= 2
 		GameState.has_winter_form = idx >= 2
+		GameState.player_evolution = (
+			GameState.PlayerEvolution.WINGED_HALO if idx >= 4
+			else (GameState.PlayerEvolution.HALO if idx == 3 else GameState.PlayerEvolution.BASE)
+		)
 		GameState.load_level(idx)
 
 

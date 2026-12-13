@@ -1,5 +1,18 @@
 extends Area2D
 
+const TEX_CAST_0 := preload("res://assets/sprites/player/beam_blast/cast_0.png")
+const TEX_CAST_1 := preload("res://assets/sprites/player/beam_blast/cast_1.png")
+const TEX_CAST_2 := preload("res://assets/sprites/player/beam_blast/cast_2.png")
+const TEX_CAST_3 := preload("res://assets/sprites/player/beam_blast/cast_3.png")
+const TEX_LOOP_0 := preload("res://assets/sprites/player/beam_blast/loop_0.png")
+const TEX_LOOP_1 := preload("res://assets/sprites/player/beam_blast/loop_1.png")
+const TEX_LOOP_2 := preload("res://assets/sprites/player/beam_blast/loop_2.png")
+const TEX_LOOP_3 := preload("res://assets/sprites/player/beam_blast/loop_3.png")
+const TEX_IMPACT_0 := preload("res://assets/sprites/player/beam_blast/impact_0.png")
+const TEX_IMPACT_1 := preload("res://assets/sprites/player/beam_blast/impact_1.png")
+const TEX_IMPACT_2 := preload("res://assets/sprites/player/beam_blast/impact_2.png")
+const TEX_IMPACT_3 := preload("res://assets/sprites/player/beam_blast/impact_3.png")
+
 var is_soul_beam := false
 var _spent := false
 
@@ -9,67 +22,74 @@ var _spent := false
 
 var velocity_dir: Vector2 = Vector2.RIGHT
 var _elapsed: float = 0.0
+var _facing_left: bool = false
+
+@onready var anim: AnimatedSprite2D = $AnimatedSprite2D
+@onready var collision_shape: CollisionShape2D = $CollisionShape2D
 
 
 func _ready() -> void:
-	rotation = velocity_dir.angle()
+	velocity_dir = velocity_dir.normalized() if velocity_dir.length_squared() > 0.0 else Vector2.RIGHT
+	_facing_left = velocity_dir.x < -0.05
+
+	_build_sprite_frames()
+	anim.flip_h = _facing_left
+	anim.rotation = atan2(-velocity_dir.y, -velocity_dir.x) if _facing_left else velocity_dir.angle()
+	anim.offset = Vector2(12.0 if _facing_left else -12.0, 0.0)
+	anim.modulate = Color(1.0, 0.94, 0.68, 1.0)
+	anim.animation_finished.connect(_on_anim_finished)
+	anim.play("cast")
+
 	body_entered.connect(_on_body_entered)
 	area_entered.connect(_on_area_entered)
 	var light := get_node_or_null("PointLight2D") as PointLight2D
 	if light and light.texture == null:
-		light.texture = VFXUtil.make_radial_texture(72, Color(1.0, 0.9, 0.45, 1.0), Color(1.0, 0.6, 0.1, 0.0))
+		light.texture = VFXUtil.make_radial_texture(72, Color(1.0, 0.94, 0.62, 0.9), Color(1.0, 0.88, 0.35, 0.0))
+
+
+func _build_sprite_frames() -> void:
+	var sf := SpriteFrames.new()
+
+	sf.add_animation("cast")
+	sf.set_animation_speed("cast", 20.0)
+	sf.set_animation_loop("cast", false)
+	for tex: Texture2D in [TEX_CAST_0, TEX_CAST_1, TEX_CAST_2, TEX_CAST_3]:
+		sf.add_frame("cast", tex)
+
+	sf.add_animation("loop")
+	sf.set_animation_speed("loop", 14.0)
+	sf.set_animation_loop("loop", true)
+	for tex: Texture2D in [TEX_LOOP_0, TEX_LOOP_1, TEX_LOOP_2, TEX_LOOP_3]:
+		sf.add_frame("loop", tex)
+
+	sf.add_animation("impact")
+	sf.set_animation_speed("impact", 16.0)
+	sf.set_animation_loop("impact", false)
+	for tex: Texture2D in [TEX_IMPACT_0, TEX_IMPACT_1, TEX_IMPACT_2, TEX_IMPACT_3]:
+		sf.add_frame("impact", tex)
+
+	anim.sprite_frames = sf
+	anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var blast_mat := CanvasItemMaterial.new()
+	blast_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	blast_mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	anim.material = blast_mat
 
 
 func _physics_process(delta: float) -> void:
+	if _spent:
+		return
 	position += velocity_dir * speed * delta
 	_elapsed += delta
-	queue_redraw()
 	if _elapsed >= lifetime:
 		_impact()
 
 
-func _draw() -> void:
-	# Thick rounded-nose bullet shape: orange flame jacket, golden body, white-hot core
-	var outer := PackedVector2Array([
-		Vector2(16, 0),
-		Vector2(13, -5),
-		Vector2(7, -8),
-		Vector2(-14, -7.5),
-		Vector2(-32, -4),
-		Vector2(-42, 0),
-		Vector2(-32, 4),
-		Vector2(-14, 7.5),
-		Vector2(7, 8),
-		Vector2(13, 5),
-	])
-	var mid := PackedVector2Array([
-		Vector2(14, 0),
-		Vector2(11, -3.5),
-		Vector2(6, -5.5),
-		Vector2(-12, -5),
-		Vector2(-26, 0),
-		Vector2(-12, 5),
-		Vector2(6, 5.5),
-		Vector2(11, 3.5),
-	])
-	var core := PackedVector2Array([
-		Vector2(12, 0),
-		Vector2(8, -2.5),
-		Vector2(2, -3.2),
-		Vector2(-10, -2.5),
-		Vector2(-18, 0),
-		Vector2(-10, 2.5),
-		Vector2(2, 3.2),
-		Vector2(8, 2.5),
-	])
-	draw_colored_polygon(outer, Color("e86a17"))
-	draw_colored_polygon(mid, Color("ffd055"))
-	draw_colored_polygon(core, Color("fffbe0"))
-
-	for i in 6:
-		var offset := fposmod(_elapsed * 110.0 + i * 7.2, 34.0) + 8.0
-		var py := sin(i * 14.7 + offset * 0.4) * 5.5
-		draw_rect(Rect2(Vector2(-offset, py), Vector2(3.0, 2.0)), Color(1.0, 0.78, 0.28, 1.0 - (offset - 8.0) / 34.0))
+func _on_anim_finished() -> void:
+	if anim.animation == &"cast" and not _spent:
+		anim.play("loop")
+	elif anim.animation == &"impact":
+		queue_free()
 
 
 func _on_body_entered(body: Node2D) -> void:
@@ -77,6 +97,7 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 	if is_soul_beam and body.has_method("receive_soul_beam"):
 		body.receive_soul_beam()
+		SoundFX.play_hit()
 	elif body.has_method("take_damage"):
 		body.take_damage(damage, velocity_dir.normalized() * 140.0 + Vector2(0, -55.0))
 		SoundFX.play_hit()
@@ -95,6 +116,11 @@ func _impact() -> void:
 	if _spent:
 		return
 	_spent = true
-	if get_parent():
-		VFXUtil.spawn_burst(get_parent(), global_position, Color(1.0, 0.85, 0.35), 14, 130.0)
-	queue_free()
+	collision_shape.set_deferred("disabled", true)
+	set_deferred("monitoring", false)
+	anim.offset = Vector2.ZERO
+	anim.play("impact")
+	var light := get_node_or_null("PointLight2D") as PointLight2D
+	if light:
+		var tw := create_tween()
+		tw.tween_property(light, "energy", 0.0, 0.22)

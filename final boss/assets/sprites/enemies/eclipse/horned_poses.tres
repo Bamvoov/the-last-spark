@@ -1,0 +1,157 @@
+[gd_resource type="SpriteFrames" load_steps=31 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/eclipse/horned_poses.png" id="1"]
+
+[sub_resource type="AtlasTexture" id="Pose_0"]
+atlas = ExtResource("1")
+region = Rect2(0, 0, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_1"]
+atlas = ExtResource("1")
+region = Rect2(416, 0, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_2"]
+atlas = ExtResource("1")
+region = Rect2(832, 0, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_3"]
+atlas = ExtResource("1")
+region = Rect2(1248, 0, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_4"]
+atlas = ExtResource("1")
+region = Rect2(1664, 0, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_5"]
+atlas = ExtResource("1")
+region = Rect2(2080, 0, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_6"]
+atlas = ExtResource("1")
+region = Rect2(0, 304, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_7"]
+atlas = ExtResource("1")
+region = Rect2(416, 304, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_8"]
+atlas = ExtResource("1")
+region = Rect2(832, 304, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_9"]
+atlas = ExtResource("1")
+region = Rect2(1248, 304, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_10"]
+atlas = ExtResource("1")
+region = Rect2(1664, 304, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_11"]
+atlas = ExtResource("1")
+region = Rect2(2080, 304, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_12"]
+atlas = ExtResource("1")
+region = Rect2(0, 608, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_13"]
+atlas = ExtResource("1")
+region = Rect2(416, 608, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_14"]
+atlas = ExtResource("1")
+region = Rect2(832, 608, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_15"]
+atlas = ExtResource("1")
+region = Rect2(1248, 608, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_16"]
+atlas = ExtResource("1")
+region = Rect2(1664, 608, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_17"]
+atlas = ExtResource("1")
+region = Rect2(2080, 608, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_18"]
+atlas = ExtResource("1")
+region = Rect2(0, 912, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_19"]
+atlas = ExtResource("1")
+region = Rect2(416, 912, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_20"]
+atlas = ExtResource("1")
+region = Rect2(832, 912, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_21"]
+atlas = ExtResource("1")
+region = Rect2(1248, 912, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_22"]
+atlas = ExtResource("1")
+region = Rect2(1664, 912, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_23"]
+atlas = ExtResource("1")
+region = Rect2(0, 1216, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_24"]
+atlas = ExtResource("1")
+region = Rect2(416, 1216, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_25"]
+atlas = ExtResource("1")
+region = Rect2(832, 1216, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_26"]
+atlas = ExtResource("1")
+region = Rect2(1248, 1216, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_27"]
+atlas = ExtResource("1")
+region = Rect2(1664, 1216, 416, 304)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Pose_28"]
+atlas = ExtResource("1")
+region = Rect2(2080, 1216, 416, 304)
+filter_clip = true
+
+[resource]
+animations = [
+{"frames": [{"duration": 1.0, "texture": SubResource("Pose_0")}, {"duration": 1.0, "texture": SubResource("Pose_1")}, {"duration": 1.0, "texture": SubResource("Pose_2")}, {"duration": 1.0, "texture": SubResource("Pose_3")}, {"duration": 1.0, "texture": SubResource("Pose_4")}, {"duration": 1.0, "texture": SubResource("Pose_5")}], "loop": true, "name": &"idle", "speed": 7.0},
+{"frames": [{"duration": 1.0, "texture": SubResource("Pose_6")}, {"duration": 1.0, "texture": SubResource("Pose_7")}, {"duration": 1.0, "texture": SubResource("Pose_8")}, {"duration": 1.0, "texture": SubResource("Pose_9")}, {"duration": 1.0, "texture": SubResource("Pose_10")}, {"duration": 1.0, "texture": SubResource("Pose_11")}], "loop": true, "name": &"walk", "speed": 9.0},
+{"frames": [{"duration": 1.0, "texture": SubResource("Pose_12")}, {"duration": 1.0, "texture": SubResource("Pose_13")}, {"duration": 1.0, "texture": SubResource("Pose_14")}, {"duration": 1.0, "texture": SubResource("Pose_15")}, {"duration": 1.0, "texture": SubResource("Pose_16")}, {"duration": 1.0, "texture": SubResource("Pose_17")}], "loop": false, "name": &"attack", "speed": 12.0},
+{"frames": [{"duration": 1.0, "texture": SubResource("Pose_18")}, {"duration": 1.0, "texture": SubResource("Pose_19")}, {"duration": 1.0, "texture": SubResource("Pose_20")}, {"duration": 1.0, "texture": SubResource("Pose_21")}, {"duration": 1.0, "texture": SubResource("Pose_22")}], "loop": false, "name": &"hit", "speed": 15.0},
+{"frames": [{"duration": 1.0, "texture": SubResource("Pose_23")}, {"duration": 1.0, "texture": SubResource("Pose_24")}, {"duration": 1.0, "texture": SubResource("Pose_25")}, {"duration": 1.0, "texture": SubResource("Pose_26")}, {"duration": 1.0, "texture": SubResource("Pose_27")}, {"duration": 1.0, "texture": SubResource("Pose_28")}], "loop": false, "name": &"death", "speed": 8.0}
+]
