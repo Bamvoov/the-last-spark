@@ -32,7 +32,6 @@ var _push_start := Vector2.ZERO
 var _push_end := Vector2.ZERO
 var _shard := Vector2.ZERO
 var _shard_light := 0.0
-var _recovering := false
 var _tunnel := 0.0
 var _flash := 0.0
 var _cover := 1.0
@@ -128,7 +127,7 @@ func _bury_player() -> void:
 	storm.snow_factor = 0.0
 	_far_snow.queue_free()
 	_shard = Vector2(_push_end.x + 150.0, 289.0)
-	create_tween().tween_property(self, "_shard_light", 1.0, 1.7)
+	_shard_light = 1.0
 	_pulse_time = 0.0
 
 
@@ -150,7 +149,7 @@ func _process(delta: float) -> void:
 		if _pulse_time <= 0:
 			_sound(MountainSound.PULSE, -25.0, 0.72)
 			_pulse_time = 2.65
-		if stage == Stage.BURIED and not _recovering and absf(player.position.x - _shard.x) <= 12.0:
+		if stage == Stage.BURIED and absf(player.position.x - _shard.x) <= 12.0:
 			_recover_shard()
 		elif stage == Stage.READY and Input.is_action_just_pressed("soul_beam"):
 			_escape()
@@ -173,85 +172,13 @@ func _to_screen(world_position: Vector2) -> Vector2:
 
 
 func _recover_shard() -> void:
-	if _recovering:
-		return
-	_recovering = true
-	player.buried_movement = false
-	player.set_cutscene_locked(true)
 	GameState.has_soul_beam = true
 	GameState.set_player_evolution(GameState.PlayerEvolution.HALO)
 	GameState.restore_energy(GameState.max_energy)
 	SoundFX.play_shard()
 
-	var start_y := player.global_position.y
-	var camera := player.get_node_or_null("Camera2D") as Camera2D
-
-	# Put swirl & burst on a CanvasLayer above the snow burial shader so it is clearly visible
-	var fx_layer := CanvasLayer.new()
-	fx_layer.layer = 12
-	add_child(fx_layer)
-
-	var swirl := CPUParticles2D.new()
-	swirl.position = _to_screen(player.global_position + Vector2(0, -10))
-	swirl.amount = 28
-	swirl.lifetime = 1.0
-	swirl.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
-	swirl.emission_sphere_radius = 22.0
-	swirl.gravity = Vector2(0, -55)
-	swirl.scale_amount_min = 2.0
-	swirl.scale_amount_max = 4.2
-	swirl.color = GOLD
-	fx_layer.add_child(swirl)
-
-	var float_tw := create_tween().set_parallel()
-	float_tw.tween_property(self, "_shard_light", 0.0, 0.55)
-	float_tw.tween_property(self, "_cover", 0.45, 0.95).set_trans(Tween.TRANS_SINE)
-	float_tw.tween_property(player, "global_position:y", start_y - 28.0, 0.95).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	float_tw.tween_method(func(_v: float) -> void:
-		if is_instance_valid(swirl) and is_instance_valid(player):
-			swirl.position = _to_screen(player.global_position + Vector2(0, -10))
-	, 0.0, 1.0, 0.95)
-	if camera:
-		float_tw.tween_property(camera, "zoom", Vector2(1.18, 1.18), 0.95).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	await float_tw.finished
-	if not is_instance_valid(self) or not is_instance_valid(player):
-		return
-
-	swirl.emitting = false
-	SoundFX.play_victory()
-	player.shake_camera(7.5)
-	VFXUtil.spawn_burst(fx_layer, _to_screen(player.global_position + Vector2(0, -10)), Color(1.0, 0.95, 0.55), 40, 210.0)
-
-	var flash_rect := ColorRect.new()
-	flash_rect.color = Color(1.0, 0.96, 0.78, 0.0)
-	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	flash_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	fx_layer.add_child(flash_rect)
-
-	var flash_in := fx_layer.create_tween()
-	flash_in.tween_property(flash_rect, "color:a", 0.92, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	flash_in.tween_interval(0.14)
-	await flash_in.finished
-	if not is_instance_valid(self) or not is_instance_valid(player):
-		return
-
-	VFXUtil.spawn_burst(fx_layer, _to_screen(player.global_position + Vector2(0, -10)), Color(1.0, 0.92, 0.45), 28, 165.0)
-
-	var settle_tw := create_tween().set_parallel()
-	settle_tw.tween_property(flash_rect, "color:a", 0.0, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	settle_tw.tween_property(self, "_cover", 1.0, 0.75).set_trans(Tween.TRANS_SINE)
-	settle_tw.tween_property(player, "global_position:y", start_y, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	if camera:
-		settle_tw.tween_property(camera, "zoom", Vector2.ONE, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	settle_tw.tween_property(_prompt, "modulate:a", 1.0, 0.65).set_delay(0.2)
-	await settle_tw.finished
-	if is_instance_valid(fx_layer):
-		fx_layer.queue_free()
-	if not is_instance_valid(self) or not is_instance_valid(player):
-		return
-
-	player.set_cutscene_locked(false)
-	player.buried_movement = true
+	_shard_light = 0.0
+	_prompt.modulate.a = 1.0
 	stage = Stage.READY
 
 
@@ -322,11 +249,6 @@ func _draw_effects() -> void:
 			var glint := PackedVector2Array([point + bob + Vector2(0, -10), point + bob + Vector2(8, 7), point + bob + Vector2(-7, 7)])
 			_art.draw_colored_polygon(glint, Color(GOLD, _shard_light))
 			_art.draw_line(glint[0], point + bob + Vector2(0, 7), Color(Color("fff2b0"), _shard_light), 2.0)
-		else:
-			for i in 14:
-				var offset := Vector2.from_angle(i * 2.39 + elapsed * 3) * (5 + i)
-				var mote := point.lerp(_to_screen(player.position + Vector2(0, -10)), 1.0 - _shard_light) + offset * _shard_light
-				_art.draw_rect(Rect2(mote, Vector2.ONE * 2.0), Color(GOLD, _shard_light))
 
 
 # Small, irregular, top-lit puffs are reused at different depths and scales.

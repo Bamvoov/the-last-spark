@@ -1,7 +1,9 @@
 extends "res://scripts/levels/LevelBase.gd"
 
 const TREE_TEX := preload("res://level3-tree.png")
-const GREYSCALE_SHADER := preload("res://shaders/greyscale.gdshader")
+const FOREST_SHADER := preload("res://shaders/night_forest.gdshader")
+const Sound := preload("res://scripts/levels/MountainSound.gd")
+const TREE_ROOT_X := 1480.0
 const BossPhase1Scene := preload("res://scenes/entities/BossUmbralEclipse.tscn")
 const BossPhase2Scene := preload("res://scenes/entities/NightForestBossPhase2.tscn")
 const FinaleScene := preload("res://scripts/levels/TreeFinale.gd")
@@ -14,6 +16,11 @@ var _boss_p1: CharacterBody2D
 var _boss_p2: CharacterBody2D
 var _encounter_started: bool = false
 var _wind_t: float = 0.0
+var _wind_strength := 1.0
+var _arrival_shadow := 0.0
+var _arrival_eyes := 0.0
+var _arrival_mist := 0.0
+var _arrival_glow := VFXUtil.make_radial_texture(64)
 var _gusts: Array[Dictionary] = []
 var _leaves: Array[Dictionary] = []
 
@@ -26,7 +33,12 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_wind_t += delta
+	_bg_mat.set_shader_parameter("arrival_shadow", _arrival_shadow)
+	_wind_t += delta * _wind_strength
+	delta *= _wind_strength
+	_bg_mat.set_shader_parameter("mist_time", _wind_t)
+	if player:
+		_bg_mat.set_shader_parameter("camera_x", player.camera.get_screen_center_position().x)
 	if _wind_layer:
 		for g in _gusts:
 			g.progress += delta * float(g.speed)
@@ -50,7 +62,7 @@ func _process(delta: float) -> void:
 
 func _setup_parallax() -> void:
 	_bg_mat = ShaderMaterial.new()
-	_bg_mat.shader = GREYSCALE_SHADER
+	_bg_mat.shader = FOREST_SHADER
 	_bg_mat.set_shader_parameter("desaturation", 1.0)
 
 	var pbg := ParallaxBackground.new()
@@ -66,38 +78,21 @@ func _setup_parallax() -> void:
 	bg_layer.motion_mirroring = Vector2.ZERO
 	pbg.add_child(bg_layer)
 
-	var bg_fill := ColorRect.new()
-	bg_fill.color = Color(0.06, 0.06, 0.08, 1.0)
-	bg_fill.position = Vector2(0, 0)
-	bg_fill.size = Vector2(1600, 360)
-	bg_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg_layer.add_child(bg_fill)
+	# Cover the edges of the painting when a footstep shakes the camera.
+	var backing := ColorRect.new()
+	backing.position = Vector2(-48.0, -48.0)
+	backing.size = Vector2(1696.0, 456.0)
+	backing.color = Color("080710")
+	backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg_layer.add_child(backing)
 
-	# Forest approach segments (left 1920x1440 of level3-tree.png = 480px wide at 0.25x)
-	var forest_positions := [0.0, 480.0, 960.0]
-	for i in forest_positions.size():
-		var seg := Sprite2D.new()
-		seg.texture = TREE_TEX
-		seg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		seg.centered = false
-		seg.region_enabled = true
-		seg.region_rect = Rect2(0, 0, 1920, 1440)
-		seg.position = Vector2(forest_positions[i], 0.0)
-		seg.scale = Vector2(0.25, 0.25)
-		seg.flip_h = (i % 2 == 1)
-		seg.material = _bg_mat
-		bg_layer.add_child(seg)
-
-	var tree_end := Sprite2D.new()
-	tree_end.texture = TREE_TEX
-	tree_end.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	tree_end.centered = false
-	tree_end.region_enabled = true
-	tree_end.region_rect = Rect2(1920, 0, 960, 1440)
-	tree_end.position = Vector2(1360.0, 0.0)
-	tree_end.scale = Vector2(0.25, 0.25)
-	tree_end.material = _bg_mat
-	bg_layer.add_child(tree_end)
+	var forest := Sprite2D.new()
+	forest.texture = TREE_TEX
+	forest.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	forest.centered = false
+	forest.scale = Vector2(1600, 360) / TREE_TEX.get_size()
+	forest.material = _bg_mat
+	bg_layer.add_child(forest)
 
 
 func _build_level() -> void:
@@ -109,13 +104,6 @@ func _build_level() -> void:
 	add_solid_block(-32, -160, 32, 560, null, null)
 	add_solid_block(level_width, -160, 32, 560, null, null)
 	add_solid_block(0, 308, level_width, 64, null, null)
-
-	# Final Sun Gate at the base of the Great Tree (unlocks when boss falls)
-	var ex := LevelExitScene.instantiate()
-	ex.requires_boss = true
-	ex.required_shards = 0
-	ex.position = Vector2(1524, 276)
-	add_child(ex)
 
 	var arena_wall := add_solid_block(912, -160, 28, 560, null, null)
 	_arena_wall_shape = arena_wall.get_child(0) as CollisionShape2D
@@ -134,6 +122,8 @@ func _build_level() -> void:
 	_boss_p1.player = player
 	_boss_p1.left = 940.0
 	_boss_p1.entrance_stop_x = 1100.0
+	_boss_p1.entrance_footstep.connect(_scatter_leaves)
+	_boss_p1.entrance_revealed.connect(_on_entrance_revealed, CONNECT_ONE_SHOT)
 	_boss_p1.entrance_finished.connect(_on_phase1_entrance_finished, CONNECT_ONE_SHOT)
 	_boss_p1.phase2_triggered.connect(_on_phase2_triggered, CONNECT_ONE_SHOT)
 	add_child(_boss_p1)
@@ -155,7 +145,7 @@ func _build_level() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if not _encounter_started and player and player.global_position.x >= 1220.0:
+	if not _encounter_started and player and player.global_position.x >= TREE_ROOT_X and player.is_on_floor():
 		_encounter_started = true
 		_start_final_boss()
 
@@ -167,12 +157,45 @@ func _start_final_boss() -> void:
 		player.set_cutscene_locked(true)
 		player.is_dashing = false
 		player.dash_timer = 0.0
-		player.facing = -1
 		player.set_camera_limits(940, 0, level_width, level_height)
-		var settle := create_tween()
-		settle.tween_property(player, "position:y", 299.0, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	if is_instance_valid(_boss_p1):
-		_boss_p1.begin_entrance()
+	Sound.play(self, Sound.BELOW, -17, 924, 0.72)
+	var warning := create_tween().set_parallel()
+	warning.tween_property(self, "_arrival_shadow", 1.0, 1.85).set_trans(Tween.TRANS_SINE)
+	warning.tween_property(self, "_wind_strength", 0.0, 1.4)
+	warning.tween_callback(func() -> void: player.facing = -1).set_delay(0.36)
+	warning.tween_callback(_distant_footstep.bind(0.72)).set_delay(0.78)
+	warning.tween_callback(_distant_footstep.bind(0.84)).set_delay(1.55)
+	warning.tween_property(self, "_arrival_eyes", 1.0, 0.22).set_delay(1.95)
+	warning.tween_property(self, "_arrival_mist", 1.0, 2.8).set_delay(1.9)
+	warning.tween_property(player.camera, "zoom", Vector2.ONE * 1.05, 3.3).set_delay(2.2).set_trans(Tween.TRANS_SINE)
+	warning.tween_callback(_boss_p1.begin_entrance).set_delay(2.18)
+	warning.tween_property(self, "_arrival_eyes", 0.0, 0.48).set_delay(2.45)
+
+
+func _distant_footstep(pitch: float) -> void:
+	Sound.play(self, Sound.STONE, -15, 923, pitch)
+	player.shake_camera(2.5 + 1.25 * pitch)
+
+
+func _scatter_leaves(foot: Vector2, strength: float) -> void:
+	for leaf in _leaves:
+		var offset: Vector2 = leaf.pos - foot
+		if absf(offset.x) < 96.0 and offset.y > -90.0:
+			var lift := Vector2(signf(offset.x) * 48.0, -62.0) * strength
+			create_tween().tween_method(_shift_leaf.bind(leaf, leaf.pos), Vector2.ZERO, lift, 0.54).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _shift_leaf(offset: Vector2, leaf: Dictionary, origin: Vector2) -> void:
+	leaf.pos = origin + offset
+
+
+func _on_entrance_revealed() -> void:
+	$HUD.animate_boss_reveal()
+	var light := create_tween().set_parallel()
+	light.tween_property(self, "_arrival_shadow", 0.16, 1.5).set_trans(Tween.TRANS_SINE)
+	light.tween_property(self, "_wind_strength", 1.0, 1.5)
+	light.tween_property(self, "_arrival_mist", 0.22, 1.5)
+	light.tween_property(player.camera, "zoom", Vector2.ONE, 1.5).set_trans(Tween.TRANS_SINE)
 
 
 func _on_phase1_entrance_finished() -> void:
@@ -182,10 +205,13 @@ func _on_phase1_entrance_finished() -> void:
 
 func _on_phase2_triggered(transform_pos: Vector2) -> void:
 	if is_instance_valid(_boss_p2):
+		GameState.heal_player(GameState.max_hp)
 		_boss_p2.activate_phase2(transform_pos)
 
 
 func _on_last_stand_cutscene() -> void:
+	_arrival_shadow = 0.0
+	_arrival_mist = 0.0
 	var finale := FinaleScene.new()
 	finale.position.x = 940.0
 	add_child(finale)
@@ -235,6 +261,17 @@ func _setup_wind_and_leaves() -> void:
 
 
 func _draw_wind_and_leaves() -> void:
+	if _arrival_mist > 0.0:
+		for i in 6:
+			var x := 945.0 + i * 80.0
+			var opacity := smoothstep(i * 0.13, i * 0.13 + 0.3, _arrival_mist)
+			var rect := Rect2(x - 85.0, 258.0 + sin(_wind_t * 2.0 + i) * 5.0, 180.0, 65.0)
+			_wind_layer.draw_texture_rect(_arrival_glow, rect, false, Color(0.38, 0.11, 0.68, opacity * 0.32))
+	if _arrival_eyes > 0.0:
+		for eye in [970.0, 983.0]:
+			var point := Vector2(eye, 205.0)
+			_wind_layer.draw_texture_rect(_arrival_glow, Rect2(point - Vector2.ONE * 18, Vector2.ONE * 36), false, Color(0.62, 0.12, 1.0, _arrival_eyes))
+			_wind_layer.draw_rect(Rect2(point, Vector2(3, 2)), Color(0.88, 0.55, 1.0, _arrival_eyes))
 	for g in _gusts:
 		var prog: float = g.progress
 		var head := clampf(prog, 0.0, 1.0)
@@ -251,7 +288,7 @@ func _draw_wind_and_leaves() -> void:
 			var pt := Vector2(px, py)
 			if s > 0:
 				var t_norm := float(s) / float(steps)
-				var alpha := sin(t_norm * PI) * 0.34
+				var alpha := sin(t_norm * PI) * 0.34 * _wind_strength
 				_wind_layer.draw_line(prev, pt, Color(0.84, 0.86, 0.92, alpha), 1.4, true)
 			prev = pt
 
@@ -260,7 +297,7 @@ func _draw_wind_and_leaves() -> void:
 		var sz: float = l.size
 		var r: float = l.rot
 		var c: float = l.shade
-		var col := Color(c, c, c + 0.05, 0.82)
+		var col := Color(c, c, c + 0.05, lerpf(0.22, 0.82, _wind_strength))
 		var fwd := Vector2(cos(r), sin(r)) * sz
 		var side := Vector2(-sin(r), cos(r)) * (sz * 0.48)
 		_wind_layer.draw_colored_polygon(PackedVector2Array([

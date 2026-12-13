@@ -74,6 +74,8 @@ func _refresh() -> void:
 	energy_bar.max_value = GameState.max_energy
 	energy_bar.value = GameState.energy
 	shard_label.text = "SHARDS: %d / %d   (TOTAL: %d / 6)" % [GameState.level_shards, GameState.SHARDS_PER_LEVEL, GameState.total_shards]
+	if GameState.current_level_index == 3:
+		shard_label.text = "SHARDS: %d / 6" % GameState.total_shards
 	level_label.text = GameState.LEVEL_NAMES[GameState.current_level_index]
 
 
@@ -91,6 +93,14 @@ func _on_boss_started(bname: String, max_hp: int) -> void:
 	boss_bar.max_value = max_hp
 	boss_bar.value = max_hp
 	boss_box.visible = true
+
+
+func animate_boss_reveal() -> void:
+	boss_box.modulate.a = 0.0
+	boss_bar.set_value_no_signal(0.0)
+	var reveal := create_tween().set_parallel()
+	reveal.tween_property(boss_box, "modulate:a", 1.0, 0.42)
+	reveal.tween_property(boss_bar, "value", boss_bar.max_value, 0.95).set_trans(Tween.TRANS_SINE)
 
 
 func _on_boss_hp_changed(hp: int, max_hp: int) -> void:

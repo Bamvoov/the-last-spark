@@ -1,6 +1,8 @@
 extends CharacterBody2D
 
 signal entrance_finished
+signal entrance_revealed
+signal entrance_footstep(foot: Vector2, strength: float)
 signal phase2_triggered(transform_pos: Vector2)
 
 const Pillar := preload("res://scripts/entities/AbyssalPillar.gd")
@@ -41,6 +43,7 @@ var _cast_windup: float = 0.0
 var _cast_released: bool = false
 var _hit_cooldown: float = 0.0
 var _entrance_flare: float = 0.0
+var _opening_grace := 0.0
 var _attack: int = 0
 var _target_x: float = 0.0
 var _pillar: Node2D
@@ -78,27 +81,30 @@ func begin_entrance() -> void:
 		return
 	phase = Phase.ENTRY
 	visible = true
+	sprite.modulate = Color(0.14, 0.10, 0.22)
+	var reveal := create_tween()
+	reveal.tween_property(sprite, "modulate", ENTRANCE_TINT, 3.55).set_trans(Tween.TRANS_SINE)
 	await _walk_into_clearing()
-	if not is_instance_valid(self):
-		return
 
-	Sound.play(get_parent(), Sound.INHALE, -16, position.x, 1.32)
 	var standoff := create_tween()
-	standoff.tween_method(_settle_stance, 0.0, 1.0, 0.35)
-	standoff.parallel().tween_property(sprite, "modulate", Color.WHITE, 0.6)
-	standoff.parallel().tween_property(self, "_entrance_flare", 1.0, 0.6)
+	standoff.tween_method(_settle_stance, 0.0, 1.0, 0.46)
+	standoff.tween_interval(0.38)
 	await standoff.finished
-	if not is_instance_valid(self):
-		return
 
-	$CollisionShape2D.disabled = false
-	if player:
-		player.shake_camera(3.5)
+	Sound.play(get_parent(), Sound.ALIEN_ROAR, -9, position.x, 0.76)
+	player.shake_camera(4.5)
 	GameState.boss_active = true
-	GameState.boss_started.emit("THE ECLIPSE — PHASE I", MAX_HP)
-	GameState.boss_hp_changed.emit(hp, MAX_HP)
+	GameState.boss_started.emit("KIRMADA", MAX_HP)
+	entrance_revealed.emit()
+	var flare := create_tween()
+	flare.tween_property(self, "_entrance_flare", 1.5, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	flare.parallel().tween_property(sprite, "modulate", Color.WHITE, 0.48)
+	flare.tween_property(self, "_entrance_flare", 0.58, 0.84)
+	await flare.finished
+
+	$CollisionShape2D.set_deferred("disabled", false)
 	phase = Phase.CLOAK
-	_begin(Move.CAST, 0.8)
+	_opening_grace = 1.0
 	entrance_finished.emit()
 
 
@@ -111,7 +117,7 @@ func _walk_into_clearing() -> void:
 		for pose in STEP_TIMES.size():
 			var start := stride_start + float(STEP_PROGRESS[pose]) * stride_length
 			var end := stride_start + float(STEP_PROGRESS[pose + 1]) * stride_length
-			var duration := float(STEP_TIMES[pose])
+			var duration := float(STEP_TIMES[pose]) * 1.15
 			if stride == STRIDE_COUNT - 1:
 				duration *= lerpf(1.12, 1.58, float(pose) / float(STEP_TIMES.size() - 1))
 
@@ -125,7 +131,7 @@ func _walk_into_clearing() -> void:
 	sprite.play(&"idle")
 	sprite.position.x = 0.0
 	sprite.skew = 0.0
-	_entrance_step(48.0 * POSE_SCALE, true)
+	_entrance_step(48.0 * POSE_SCALE, true, true)
 
 
 func _start_stride_pose(pose: int, start: float, end: float) -> void:
@@ -147,14 +153,16 @@ func _settle_stance(progress: float) -> void:
 	sprite.scale.y = POSE_SCALE * (1.0 - compression)
 
 
-func _entrance_step(contact_x: float, heavy: bool) -> void:
+func _entrance_step(contact_x: float, heavy: bool, final := false) -> void:
 	var foot := position + Vector2(contact_x, -2.0)
 	if foot.x < left - 16.0:
 		return
-	Sound.play(get_parent(), Sound.STONE, -15, foot.x, 0.79 if heavy else 0.91)
+	var strength := 1.6 if final else (1.0 if heavy else 0.8)
+	Sound.play(get_parent(), Sound.STONE, -7 if final else -13, foot.x, 0.68 if final else (0.79 if heavy else 0.91))
+	entrance_footstep.emit(foot, strength)
 	if player:
-		player.shake_camera(4.2 if heavy else 3.4)
-	var dust := VFXUtil.spawn_burst(get_parent(), foot, Color(0.48, 0.39, 0.56, 0.68), 14, 54.0)
+		player.shake_camera(4.0 * strength)
+	var dust := VFXUtil.spawn_burst(get_parent(), foot, Color(0.48, 0.39, 0.56, 0.68), roundi(14 * strength), 54.0 * strength)
 	dust.direction = Vector2.UP
 	dust.spread = 76.0
 	dust.scale_amount_min = 1.0
@@ -220,6 +228,12 @@ func _physics_process(delta: float) -> void:
 	_hit_cooldown = maxf(0.0, _hit_cooldown - delta)
 	queue_redraw()
 	if phase != Phase.CLOAK or player == null or player.dead:
+		return
+
+	if _opening_grace > 0.0:
+		_opening_grace -= delta
+		if _opening_grace <= 0.0:
+			_begin(Move.CAST, 0.8)
 		return
 
 	_timer -= delta
@@ -403,7 +417,7 @@ func _trigger_phase2() -> void:
 		player.set_cutscene_locked(true)
 		player.shake_camera(6.5)
 	Sound.play(get_parent(), Sound.FRACTURE, -5, position.x)
-	GameState.show_message("The Eclipse cracks—darkness awakens within!")
+	GameState.show_message("Kirmada sheds his cloak. Darkness awakens within!")
 
 	var tear := create_tween()
 	tear.tween_property(sprite.material, "shader_parameter/dissolve", 1.0, 0.68)

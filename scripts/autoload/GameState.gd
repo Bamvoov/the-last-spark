@@ -114,8 +114,6 @@ func collect_shard() -> void:
 	stats_changed.emit()
 	if level_shards >= SHARDS_PER_LEVEL:
 		show_message("All Sun Shards gathered! Ascend through the Sun Gate.")
-	else:
-		show_message("Sun Shard recovered (%d/%d)" % [level_shards, SHARDS_PER_LEVEL])
 
 
 func can_exit_level() -> bool:

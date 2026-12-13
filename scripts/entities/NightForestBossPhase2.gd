@@ -19,7 +19,7 @@ const MountainSound := preload("res://scripts/levels/MountainSound.gd")
 
 @export var max_hp: int = 16
 @export var hud_max_hp: int = 16
-@export var boss_title: String = "THE ECLIPSE — PHASE II"
+@export var boss_title: String = "KIRMADA — PHASE II"
 @export var trigger_x: float = 980.0
 @export var arena_min_x: float = 920.0
 @export var arena_max_x: float = 1530.0
@@ -172,7 +172,7 @@ func activate_phase2(spawn_pos: Vector2 = Vector2.INF) -> void:
 	var bar_max := maxi(max_hp, hud_max_hp)
 	GameState.boss_started.emit(boss_title, bar_max)
 	GameState.boss_hp_changed.emit(hp, bar_max)
-	GameState.show_message("Black mist surges—the Eclipse unleashes Phase II!")
+	GameState.show_message("Black mist surges as Kirmada reveals his true form!")
 	phase2_started.emit()
 
 

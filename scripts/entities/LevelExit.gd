@@ -5,6 +5,9 @@ extends Area2D
 @export var invisible_portal: bool = false
 @export var portal_height: float = 0.0
 
+@export var vertical_portal: bool = false
+
+var _transitioning := false
 var _t: float = 0.0
 var _boss_done: bool = false
 var _cooldown_msg: float = 0.0
@@ -53,6 +56,9 @@ func _draw() -> void:
 	var unlocked := _is_unlocked()
 	var ring_col := Color(1.0, 0.9, 0.4, 0.9) if unlocked else Color(0.45, 0.35, 0.55, 0.5)
 	var core_col := Color(1.0, 0.98, 0.8, 0.75) if unlocked else Color(0.2, 0.15, 0.3, 0.35)
+	if vertical_portal:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 2.15))
+		draw_circle(Vector2.ZERO, 28.0, Color(ring_col, 0.12))
 	draw_circle(Vector2.ZERO, 20.0, core_col)
 	draw_arc(Vector2.ZERO, 22.0 + sin(_t * 4.0) * 2.0, 0.0, TAU, 28, ring_col, 3.0, true)
 	if unlocked:
@@ -60,13 +66,14 @@ func _draw() -> void:
 
 
 func _on_body_entered(body: Node2D) -> void:
-	if not body.is_in_group("player"):
+	if _transitioning or not body.is_in_group("player"):
 		return
 	if _is_unlocked():
+		_transitioning = true
 		GameState.advance_level.call_deferred()
 	elif _cooldown_msg <= 0.0:
 		_cooldown_msg = 1.5
 		if requires_boss and not _boss_done:
-			GameState.show_message("Defeat the Umbral Eclipse and gather 2 Sun Shards!")
+			GameState.show_message("Defeat the boss to open the Sun Gate!")
 		else:
 			GameState.show_message("Gather %d more Sun Shard(s) to open the Sun Gate!" % (GameState.SHARDS_PER_LEVEL - GameState.level_shards))

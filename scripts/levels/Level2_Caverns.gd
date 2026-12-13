@@ -570,7 +570,9 @@ func _finish_encounter() -> void:
 
 func _open_sun_gate() -> void:
 	var gate := LevelExitScene.instantiate()
-	gate.position = Vector2(_arena_left + 580, 278)
+	gate.position = Vector2(_arena_left + 580, 257)
+	gate.portal_height = 102.0
+	gate.vertical_portal = true
 	gate.required_shards = 0
 	gate.requires_boss = true
 	gate.modulate.a = 0.0

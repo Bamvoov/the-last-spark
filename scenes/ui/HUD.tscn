@@ -77,7 +77,7 @@ offset_bottom = 82.0
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.45, 0.7, 1)
 theme_override_font_sizes/font_size = 11
-text = "UMBRAL ECLIPSE"
+text = "KIRMADA"
 horizontal_alignment = 1
 
 [node name="BossBar" type="ProgressBar" parent="BossBox"]

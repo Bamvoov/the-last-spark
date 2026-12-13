@@ -82,7 +82,7 @@ func _build_ui() -> void:
 	vbox.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "The Last Spark ascended from the abyss,\nshattered the Umbral Eclipse, and returned light to the planet.\n\nSun Shards Recovered: %d / 6" % GameState.total_shards
+	sub.text = "The Last Spark ascended from the abyss,\ndefeated Kirmada, and returned light to the planet.\n\nSun Shards Recovered: %d / 6" % GameState.total_shards
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_font_size_override("font_size", 13)
 	sub.add_theme_color_override("font_color", Color(1.0, 0.92, 0.82))
