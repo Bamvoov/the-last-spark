@@ -17,8 +17,8 @@ const BossMagicSpellScene := preload("res://scenes/entities/BossMagicSpell.tscn"
 const SunShardScene := preload("res://scenes/entities/SunShard.tscn")
 const MountainSound := preload("res://scripts/levels/MountainSound.gd")
 
-@export var max_hp: int = 16
-@export var hud_max_hp: int = 16
+@export var max_hp: int = 100
+@export var hud_max_hp: int = 100
 @export var boss_title: String = "KIRMADA — PHASE II"
 @export var trigger_x: float = 980.0
 @export var arena_min_x: float = 920.0
@@ -28,7 +28,7 @@ const MountainSound := preload("res://scripts/levels/MountainSound.gd")
 @export var wait_for_phase1: bool = false
 @export var drop_sun_shard: bool = true
 @export var invincible_last_stand: bool = true
-@export var doom_delay: float = 20.0
+@export_range(0.0, 1.0) var doom_hp_ratio: float = 0.2
 
 @onready var anim_sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
@@ -47,7 +47,6 @@ var _hover_t: float = 0.0
 var _flash_timer: float = 0.0
 var _touch_cooldown: float = 0.0
 var _attack_cycle: int = 0
-var _phase2_elapsed: float = 0.0
 var _burst_remaining: int = 0
 var _burst_cooldown: float = 0.0
 var _spell_charge: float = 0.0
@@ -147,7 +146,6 @@ func activate_phase2(spawn_pos: Vector2 = Vector2.INF) -> void:
 
 	visible = true
 	state = State.SPAWNING
-	_phase2_elapsed = 0.0
 	_timer = 1.15
 	_ambient_mist.emitting = true
 	anim_sprite.modulate = Color(1.0, 1.0, 1.0, 0.0)
@@ -158,11 +156,8 @@ func activate_phase2(spawn_pos: Vector2 = Vector2.INF) -> void:
 	MountainSound.play(get_parent(), MountainSound.ALIEN_ROAR, -4.0, global_position.x, 0.84)
 
 	var player := get_tree().get_first_node_in_group("player") as Node2D
-	if player:
-		if "last_stand" in player and invincible_last_stand:
-			player.last_stand = true
-		if player.has_method("shake_camera"):
-			player.shake_camera(7.5)
+	if player and player.has_method("shake_camera"):
+		player.shake_camera(7.5)
 
 	var tw := create_tween().set_parallel()
 	tw.tween_property(anim_sprite, "modulate:a", 1.0, 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -201,12 +196,6 @@ func _physics_process(delta: float) -> void:
 		if not wait_for_phase1 and player and player.global_position.x >= trigger_x:
 			activate_phase2()
 		return
-
-	if invincible_last_stand and state != State.SPAWNING and state != State.DOOM:
-		_phase2_elapsed += delta
-		if (player and GameState.hp <= 1) or _phase2_elapsed >= doom_delay:
-			_begin_doom(player)
-			return
 
 	if player and state != State.REPOSITION and state != State.DOOM:
 		_dir = 1 if player.global_position.x >= global_position.x else -1
@@ -513,8 +502,13 @@ func _begin_doom(player: Node2D) -> void:
 	anim_sprite.modulate.a = 1.0
 	anim_sprite.play("cast_meteor")
 	MountainSound.play(get_parent(), MountainSound.INHALE, -5.0, global_position.x)
-	if player and player.has_method("shake_camera"):
-		player.shake_camera(5.5)
+	if player:
+		if "last_stand" in player:
+			player.last_stand = true
+		if "invuln_timer" in player:
+			player.invuln_timer = maxf(player.invuln_timer, 1.5)
+		if player.has_method("shake_camera"):
+			player.shake_camera(5.5)
 
 
 func _trigger_last_stand_cutscene() -> void:
@@ -549,13 +543,22 @@ func set_dissolve(amount: float) -> void:
 		(anim_sprite.material as ShaderMaterial).set_shader_parameter("dissolve", amount)
 
 
+func _doom_hp_threshold() -> int:
+	return maxi(1, int(round(float(max_hp) * doom_hp_ratio)))
+
+
 func take_damage(amount: int, _knockback: Vector2 = Vector2.ZERO) -> void:
 	if dead or state in [State.WAITING, State.SPAWNING, State.REPOSITION, State.DOOM, State.CUTSCENE]:
 		return
-	hp = maxi(1 if invincible_last_stand else 0, hp - amount)
+	var doom_hp := _doom_hp_threshold() if invincible_last_stand else 0
+	hp = maxi(doom_hp, hp - amount)
 	_flash_timer = 0.12
 	GameState.boss_hp_changed.emit(hp, maxi(max_hp, hud_max_hp))
-	if not invincible_last_stand and hp <= 0:
+	if invincible_last_stand and hp <= doom_hp:
+		var player := get_tree().get_first_node_in_group("player") as Node2D
+		if player == null or not player.get("dead"):
+			_begin_doom(player)
+	elif not invincible_last_stand and hp <= 0:
 		_die()
 
 

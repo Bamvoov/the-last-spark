@@ -25,6 +25,7 @@ var _merged := false
 var _light_surge := 0.0
 var _evolution_zoom := 0.0
 var _meteor: Node2D
+var _cave_music: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -120,7 +121,29 @@ func _build_level() -> void:
 	_meteor = MeteorOpening.new()
 	add_child(_meteor)
 	player.cave_meteor_impacted.connect(_meteor.stop_burning)
+	player.cave_landed.connect(_on_player_landed)
 	_meteor.update_fall(player.global_position, player.velocity, true)
+
+
+func _on_player_landed() -> void:
+	if _cave_music:
+		return
+	var stream := load("res://assets/audio/cave_theme.mp3") as AudioStreamMP3
+	if not stream:
+		return
+	stream.loop = true
+	_cave_music = AudioStreamPlayer.new()
+	_cave_music.stream = stream
+	_cave_music.volume_db = -18.0
+	add_child(_cave_music)
+	_cave_music.play()
+	create_tween().tween_property(_cave_music, "volume_db", -5.0, 0.9).set_trans(Tween.TRANS_SINE)
+
+
+func _exit_tree() -> void:
+	if _cave_music:
+		_cave_music.stop()
+		_cave_music.stream = null
 
 
 func _add_left_rock() -> void:
@@ -274,8 +297,10 @@ func _on_right_exit_entered(body: Node2D) -> void:
 		return
 	_exiting = true
 	player.set_cutscene_locked(true)
-	var tw := create_tween()
+	var tw := create_tween().set_parallel()
 	tw.tween_property(_fade, "color", Color(1.0, 1.0, 1.0, 1.0), 0.35).set_trans(Tween.TRANS_SINE)
+	if _cave_music:
+		tw.tween_property(_cave_music, "volume_db", -30.0, 0.35).set_trans(Tween.TRANS_SINE)
 	await tw.finished
 	GameState.advance_level()
 

@@ -1,6 +1,7 @@
 extends CharacterBody2D
 
 signal cave_meteor_impacted
+signal cave_landed
 
 const SPEED := 277.5
 const ACCEL := 2100.0
@@ -375,6 +376,7 @@ func _finish_cave_descent() -> void:
 	_set_cave_compression(0.0)
 	play_cave_pose(&"idle")
 	GameState.show_message("A/D Move")
+	cave_landed.emit()
 
 
 func begin_cave_collection(silhouette: ShaderMaterial = null) -> void:

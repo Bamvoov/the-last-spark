@@ -4,9 +4,11 @@ extends Control
 @onready var _prompt: Label = $StartPrompt
 
 var _starting := false
+var _music: AudioStreamPlayer
 
 
 func _ready() -> void:
+	_setup_menu_music()
 	_title.modulate.a = 0.0
 	_prompt.modulate.a = 0.0
 
@@ -19,6 +21,25 @@ func _ready() -> void:
 	blink.tween_property(_prompt, "modulate:a", 1.0, 1.35)
 
 	_build_level_hop_bar()
+
+
+func _setup_menu_music() -> void:
+	var music_stream := load("res://assets/audio/menu_theme.mp3") as AudioStreamMP3
+	if not music_stream:
+		return
+	music_stream.loop = true
+	_music = AudioStreamPlayer.new()
+	_music.stream = music_stream
+	_music.volume_db = -18.0
+	add_child(_music)
+	_music.play()
+	create_tween().tween_property(_music, "volume_db", -4.0, 0.8).set_trans(Tween.TRANS_SINE)
+
+
+func _exit_tree() -> void:
+	if _music:
+		_music.stop()
+		_music.stream = null
 
 
 func _build_level_hop_bar() -> void:

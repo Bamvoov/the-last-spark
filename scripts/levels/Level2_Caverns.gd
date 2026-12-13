@@ -45,6 +45,9 @@ var _frost := 0.0
 var _timer_lbl: Label
 var _icicle_floor: Area2D
 var _snow_platforms: Array[AnimatableBody2D] = []
+var _meteor_music: AudioStreamPlayer
+var _meteor_music_started := false
+var _meteor_music_fading := false
 
 
 func _ready() -> void:
@@ -70,8 +73,12 @@ func _process(delta: float) -> void:
 	_boss.screen_shake = -shake
 	_boss.watch(screen_position, delta, _t)
 	if player.dead or _phase != BossPhase.PHASE1 and _phase != BossPhase.PHASE2:
+		if player.dead and _meteor_music and _meteor_music.playing and not _meteor_music_fading:
+			_fade_out_meteor_music(0.8)
 		return
 	_phase_elapsed += delta
+	if _phase == BossPhase.PHASE2 and not _meteor_music_fading and _phase_elapsed >= PHASE_DURATION - 2.6:
+		_fade_out_meteor_music(2.3)
 	_boss.meteor_pressure = smoothstep(intensity_delay - 0.25, intensity_delay + 0.25, _phase_elapsed)
 	var second := _phase == BossPhase.PHASE2
 	var schedule := SECOND if second else FIRST
@@ -507,6 +514,9 @@ func _respawn_on_above_platform(body: Node2D) -> void:
 func _spawn_meteor(intense: bool, flight_time: float) -> void:
 	if not player:
 		return
+	if not _meteor_music_started:
+		_meteor_music_started = true
+		_start_meteor_music()
 	var m := MeteoroidScene.instantiate()
 	m.flight_time = flight_time
 	m.intense = intense
@@ -543,6 +553,8 @@ func _clear_meteors() -> void:
 
 func _finish_encounter() -> void:
 	_phase = BossPhase.FINISHED
+	if not _meteor_music_fading:
+		_fade_out_meteor_music(0.5)
 	_clear_meteors()
 	_timer_lbl.visible = false
 	_set_frost(0)
@@ -582,3 +594,36 @@ func _open_sun_gate() -> void:
 	dawn.tween_property(_sky, "modulate", Color.WHITE, 1.6)
 	dawn.tween_property(_ridge, "modulate", Color.WHITE, 1.6)
 	dawn.tween_property(gate, "modulate:a", 1.0, 0.9)
+
+
+func _start_meteor_music() -> void:
+	var stream := load("res://assets/audio/mountain_meteors.mp3") as AudioStreamMP3
+	if not stream:
+		return
+	stream.loop = false
+	_meteor_music = AudioStreamPlayer.new()
+	_meteor_music.stream = stream
+	_meteor_music.volume_db = -14.0
+	add_child(_meteor_music)
+	_meteor_music.play()
+	create_tween().tween_property(_meteor_music, "volume_db", -4.5, 0.25).set_trans(Tween.TRANS_SINE)
+
+
+func _fade_out_meteor_music(duration: float = 2.3) -> void:
+	if _meteor_music_fading or not _meteor_music:
+		return
+	_meteor_music_fading = true
+	if not _meteor_music.playing:
+		return
+	var tw := create_tween()
+	tw.tween_property(_meteor_music, "volume_db", -40.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		if _meteor_music and is_instance_valid(_meteor_music):
+			_meteor_music.stop()
+	)
+
+
+func _exit_tree() -> void:
+	if _meteor_music:
+		_meteor_music.stop()
+		_meteor_music.stream = null

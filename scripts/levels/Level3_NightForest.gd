@@ -1,6 +1,7 @@
 extends "res://scripts/levels/LevelBase.gd"
 
 const TREE_TEX := preload("res://level3-tree.png")
+const LUSH_FOREST_TEX := preload("res://Forest scene stage 1 final.png")
 const FOREST_SHADER := preload("res://shaders/night_forest.gdshader")
 const Sound := preload("res://scripts/levels/MountainSound.gd")
 const TREE_ROOT_X := 1480.0
@@ -10,6 +11,7 @@ const FinaleScene := preload("res://scripts/levels/TreeFinale.gd")
 
 var _bg_mat: ShaderMaterial
 var _bg_mod: CanvasModulate
+var _level_mod: CanvasModulate
 var _wind_layer: Node2D
 var _arena_wall_shape: CollisionShape2D
 var _boss_p1: CharacterBody2D
@@ -23,10 +25,15 @@ var _arrival_mist := 0.0
 var _arrival_glow := VFXUtil.make_radial_texture(64)
 var _gusts: Array[Dictionary] = []
 var _leaves: Array[Dictionary] = []
+var _greenery_restore: float = 0.0
 
 
 func _ready() -> void:
 	super._ready()
+	for child in get_children():
+		if child is CanvasModulate:
+			_level_mod = child
+			break
 	if player:
 		player.set_camera_limits(0, 0, level_width, level_height)
 	_setup_wind_and_leaves()
@@ -34,6 +41,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_bg_mat.set_shader_parameter("arrival_shadow", _arrival_shadow)
+	if _bg_mat:
+		_greenery_restore = float(_bg_mat.get_shader_parameter("greenery_wave"))
 	_wind_t += delta * _wind_strength
 	delta *= _wind_strength
 	_bg_mat.set_shader_parameter("mist_time", _wind_t)
@@ -64,6 +73,8 @@ func _setup_parallax() -> void:
 	_bg_mat = ShaderMaterial.new()
 	_bg_mat.shader = FOREST_SHADER
 	_bg_mat.set_shader_parameter("desaturation", 1.0)
+	_bg_mat.set_shader_parameter("lush_forest_tex", LUSH_FOREST_TEX)
+	_bg_mat.set_shader_parameter("greenery_wave", 0.0)
 
 	var pbg := ParallaxBackground.new()
 	pbg.name = "ParallaxBackground"
@@ -136,9 +147,8 @@ func _build_level() -> void:
 	_boss_p2.floor_y = 308.0
 	_boss_p2.wait_for_phase1 = true
 	_boss_p2.invincible_last_stand = true
-	_boss_p2.doom_delay = 20.0
-	_boss_p2.max_hp = 16
-	_boss_p2.hud_max_hp = 32
+	_boss_p2.max_hp = 100
+	_boss_p2.hud_max_hp = 100
 	_boss_p2.last_stand_triggered.connect(_on_last_stand_cutscene, CONNECT_ONE_SHOT)
 	_boss_p2.defeated.connect(_on_boss_defeated, CONNECT_ONE_SHOT)
 	add_child(_boss_p2)
@@ -214,6 +224,7 @@ func _on_last_stand_cutscene() -> void:
 	_arrival_mist = 0.0
 	var finale := FinaleScene.new()
 	finale.position.x = 940.0
+	finale.level_mod = _level_mod
 	add_child(finale)
 	finale.begin(player, _boss_p2, _bg_mat, _bg_mod, get_node_or_null("HUD"))
 
@@ -289,7 +300,8 @@ func _draw_wind_and_leaves() -> void:
 			if s > 0:
 				var t_norm := float(s) / float(steps)
 				var alpha := sin(t_norm * PI) * 0.34 * _wind_strength
-				_wind_layer.draw_line(prev, pt, Color(0.84, 0.86, 0.92, alpha), 1.4, true)
+				var gust_col := Color(0.84, 0.86, 0.92, alpha).lerp(Color(0.92, 0.98, 0.65, alpha), _greenery_restore)
+				_wind_layer.draw_line(prev, pt, gust_col, 1.4, true)
 			prev = pt
 
 	for l in _leaves:
@@ -297,7 +309,9 @@ func _draw_wind_and_leaves() -> void:
 		var sz: float = l.size
 		var r: float = l.rot
 		var c: float = l.shade
-		var col := Color(c, c, c + 0.05, lerpf(0.22, 0.82, _wind_strength))
+		var dead_col := Color(c, c, c + 0.05, lerpf(0.22, 0.82, _wind_strength))
+		var green_col := Color(0.32, 0.78, 0.28, 0.92).lerp(Color(1.0, 0.88, 0.28, 0.95), fposmod(float(l.phase), 1.0) * 0.6)
+		var col := dead_col.lerp(green_col, _greenery_restore)
 		var fwd := Vector2(cos(r), sin(r)) * sz
 		var side := Vector2(-sin(r), cos(r)) * (sz * 0.48)
 		_wind_layer.draw_colored_polygon(PackedVector2Array([

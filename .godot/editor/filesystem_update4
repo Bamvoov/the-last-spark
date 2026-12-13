@@ -1,37 +1,11 @@
-res://scenes/player/Player.tscn
-res://scripts/player/Player.gd
-res://scripts/autoload/GameState.gd
-res://scripts/entities/LevelExit.gd
-res://scripts/levels/Level1_DeepCave.gd
-res://scripts/ui/HUD.gd
 res://scripts/levels/Level0_InitialCave.gd
-res://node_2d.tscn
-res://scripts/levels/LevelBase.gd
-res://scripts/utils/VFXUtil.gd
-res://scripts/player/LightSlash.gd
-res://scenes/player/LightSlash.tscn
-res://scripts/entities/ShadowEnemy.gd
-res://scenes/entities/LightSwordPickup.tscn
-res://scripts/entities/LightSwordPickup.gd
-res://shaders/greyscale.gdshader
-res://shaders/intro_cave_light.gdshader
-res://sword animation/AbilityAcquireOverlay.gd
-res://sword animation/AbilityAcquireOverlay.tscn
-res://sword animation/SwordInRock.gd
-res://sword animation/SwordInRock.tscn
-res://scripts/entities/SpiderEnemy.gd
-res://scripts/entities/BossSpider.gd
-res://scripts/entities/SunShard.gd
-res://scripts/levels/IntroPrequel.gd
-res://scripts/entities/PurpleMeteor.gd
-res://scripts/levels/VineBarrier.gd
-res://scripts/levels/FrozenPassage.gd
-res://scripts/entities/Meteoroid.gd
-res://scripts/entities/SnowyFlipPlatform.gd
-res://scripts/player/LightBolt.gd
-res://scripts/entities/FinalBoss.gd
-res://scripts/levels/MountainAvalanche.gd
-res://scenes/player/LightBolt.tscn
+res://scripts/levels/Level1_DeepCave.gd
+res://scripts/levels/Level2_Caverns.gd
+res://scripts/player/Player.gd
+res://scripts/ui/MainMenu.gd
+res://scripts/entities/BossUmbralEclipse.gd
 res://scripts/entities/NightForestBossPhase2.gd
-res://scenes/ui/HUD.tscn
-res://scripts/ui/MagicBar.gd
+res://scripts/levels/Level3_NightForest.gd
+res://scripts/levels/TreeFinale.gd
+res://shaders/night_forest.gdshader
+res://scripts/levels/EndingDawn.gd

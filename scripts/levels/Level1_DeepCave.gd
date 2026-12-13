@@ -12,10 +12,12 @@ var _bg_mod: CanvasModulate
 var _level_mod: CanvasModulate
 var _forest_mat: ShaderMaterial
 var _light_restored: bool = false
+var _forest_music: AudioStreamPlayer
 
 
 func _ready() -> void:
 	super._ready()
+	_setup_forest_music()
 	if player:
 		player.set_camera_limits(0, -300, 2200, level_height)
 	for child in get_children():
@@ -23,6 +25,25 @@ func _ready() -> void:
 			_level_mod = child
 			break
 	GameState.shard_collected.connect(_on_shard_collected)
+
+
+func _setup_forest_music() -> void:
+	var stream := load("res://assets/audio/forest_theme.mp3") as AudioStreamMP3
+	if not stream:
+		return
+	stream.loop = true
+	_forest_music = AudioStreamPlayer.new()
+	_forest_music.stream = stream
+	_forest_music.volume_db = -18.0
+	add_child(_forest_music)
+	_forest_music.play()
+	create_tween().tween_property(_forest_music, "volume_db", -5.0, 1.0).set_trans(Tween.TRANS_SINE)
+
+
+func _exit_tree() -> void:
+	if _forest_music:
+		_forest_music.stop()
+		_forest_music.stream = null
 
 
 func _setup_parallax() -> void:
