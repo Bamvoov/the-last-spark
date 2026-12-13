@@ -40,6 +40,7 @@ enum State { WAITING, SPAWNING, IDLE, WINDUP_METEOR, CAST_METEOR, WINDUP_SPELL, 
 
 var hp: int
 var _survival_elapsed := 0.0
+var _enraged_cast := false
 var state: State = State.WAITING
 var dead: bool = false
 
@@ -217,6 +218,14 @@ func _physics_process(delta: float) -> void:
 		# Source art holds the purple flame in its right-side hand (+X), so flip when facing left
 		anim_sprite.flip_h = (_dir < 0)
 
+	# Speed up combat and its animation together, keeping the opening grace,
+	# survival clock and final cutscene on real time.
+	var tempo := 1.0
+	if _attack_cycle > 0 and state != State.DOOM:
+		tempo = 1.25
+	anim_sprite.speed_scale = tempo
+	delta *= tempo
+
 	match state:
 		State.SPAWNING:
 			_timer -= delta
@@ -240,8 +249,7 @@ func _physics_process(delta: float) -> void:
 			_meteor_charge = 1.0 - clampf(_timer / 0.85, 0.0, 1.0)
 			if _timer <= 0.0:
 				state = State.CAST_METEOR
-				var enraged := hp <= max_hp / 2
-				_burst_remaining = 3 if enraged else 2
+				_burst_remaining = 3 if _enraged_cast else 2
 				_burst_cooldown = 0.0
 				anim_sprite.play("cast_meteor")
 
@@ -250,11 +258,11 @@ func _physics_process(delta: float) -> void:
 			if _burst_remaining > 0 and _burst_cooldown <= 0.0:
 				_spawn_single_meteor(player, _burst_remaining)
 				_burst_remaining -= 1
-				_burst_cooldown = 0.36 if hp <= max_hp / 2 else 0.42
+				_burst_cooldown = 0.36 if _enraged_cast else 0.42
 			elif _burst_remaining <= 0:
 				_meteor_charge = 0.0
 				state = State.IDLE
-				_timer = 1.15 if hp <= max_hp / 2 else 1.4
+				_timer = 0.85 if _enraged_cast else 1.05
 				anim_sprite.play("idle")
 
 		State.WINDUP_SPELL:
@@ -262,8 +270,7 @@ func _physics_process(delta: float) -> void:
 			_spell_charge = 1.0 - clampf(_timer / 0.7, 0.0, 1.0)
 			if _timer <= 0.0:
 				state = State.CAST_SPELL
-				var enraged := hp <= max_hp / 2
-				_burst_remaining = 3 if enraged else 2
+				_burst_remaining = 3 if _enraged_cast else 2
 				_burst_cooldown = 0.0
 				anim_sprite.play("cast_spell")
 
@@ -276,7 +283,7 @@ func _physics_process(delta: float) -> void:
 			elif _burst_remaining <= 0:
 				_spell_charge = 0.0
 				state = State.IDLE
-				_timer = 1.1 if hp <= max_hp / 2 else 1.35
+				_timer = 0.80 if _enraged_cast else 1.0
 				anim_sprite.play("idle")
 
 		State.REPOSITION:
@@ -312,6 +319,8 @@ func _choose_next_action(_player: Node2D) -> void:
 
 
 func _begin_attack(use_meteor: bool) -> void:
+	# Lock the volley pattern so a threshold crossing cannot change its spread mid-cast.
+	_enraged_cast = hp <= max_hp / 2 or (invincible_last_stand and _survival_elapsed >= survival_seconds * 0.5)
 	if use_meteor:
 		state = State.WINDUP_METEOR
 		_timer = 0.85
@@ -397,7 +406,7 @@ func _hand_world_pos() -> Vector2:
 func _spawn_single_meteor(player: Node2D, slot_left: int) -> void:
 	var aim_pos := Vector2(clampf(global_position.x - 160.0, arena_min_x + 40.0, arena_max_x - 40.0), floor_y)
 	if player:
-		var total := 3 if hp <= max_hp / 2 else 2
+		var total := 3 if _enraged_cast else 2
 		var idx := clampi(total - slot_left, 0, 2)
 		var spread := [0.0, -72.0, 72.0]
 		var off: float = spread[idx] + randf_range(-10.0, 10.0)
@@ -422,9 +431,9 @@ func _spawn_single_meteor(player: Node2D, slot_left: int) -> void:
 
 	var meteor := MeteoroidScene.instantiate()
 	meteor.floor_y = floor_y
-	meteor.intense = hp <= max_hp / 2
+	meteor.intense = _enraged_cast
 	meteor.rotate_to_direction = true
-	meteor.flight_time = (1.18 if meteor.intense else 1.32) if launch_from_hand else (1.28 if meteor.intense else 1.45)
+	meteor.flight_time = (0.86 if meteor.intense else 1.04) if launch_from_hand else (0.96 if meteor.intense else 1.14)
 	meteor.landing_position = Vector2(land_x, floor_y)
 	meteor.position = start_pos
 	get_parent().add_child(meteor)
@@ -457,7 +466,7 @@ func _fire_magic_spell(player: Node2D, shot_index: int) -> void:
 		player.shake_camera(2.0)
 		target_pos = player.global_position + Vector2(0.0, 6.0)
 	var base_dir := (target_pos - origin).normalized()
-	var enraged := hp <= max_hp / 2
+	var enraged := _enraged_cast
 
 	var angles := [0.0]
 	if shot_index == 1 and enraged:
@@ -466,7 +475,7 @@ func _fire_magic_spell(player: Node2D, shot_index: int) -> void:
 	for ang in angles:
 		var spell := BossMagicSpellScene.instantiate()
 		spell.velocity_dir = base_dir.rotated(ang)
-		spell.speed = 185.0 if enraged else 165.0
+		spell.speed = 265.0 if enraged else 220.0
 		spell.floor_y = floor_y
 		spell.global_position = origin
 		get_parent().add_child(spell)
@@ -528,6 +537,7 @@ func _begin_doom(player: Node2D) -> void:
 	if state == State.DOOM or state == State.CUTSCENE:
 		return
 	state = State.DOOM
+	anim_sprite.speed_scale = 1.0
 	_timer = 1.2
 	_is_airborne = false
 	_spell_charge = 0.0
