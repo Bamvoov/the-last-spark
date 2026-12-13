@@ -35,7 +35,7 @@ var level_shards: int = 0
 var total_shards: int = 0
 
 var max_hp: int = 5
-var hp: int = 5
+var hp: float = 5.0
 var max_energy: float = 100.0
 var energy: float = 100.0
 var magic_charges: int = MAX_MAGIC_CHARGES
@@ -107,7 +107,7 @@ func set_player_evolution(evo: PlayerEvolution) -> void:
 func collect_shard() -> void:
 	level_shards += 1
 	total_shards += 1
-	hp = mini(max_hp, hp + 1)
+	hp = minf(max_hp, hp + 1)
 	energy = max_energy
 	SoundFX.play_shard()
 	shard_collected.emit(level_shards, SHARDS_PER_LEVEL, total_shards)
@@ -126,13 +126,13 @@ func advance_level() -> void:
 		load_level(current_level_index + 1)
 
 
-func damage_player(amount: int) -> void:
-	hp = maxi(0, hp - amount)
+func damage_player(amount: float) -> void:
+	hp = maxf(0.0, hp - amount)
 	stats_changed.emit()
 
 
 func heal_player(amount: int) -> void:
-	hp = mini(max_hp, hp + amount)
+	hp = minf(max_hp, hp + amount)
 	stats_changed.emit()
 
 

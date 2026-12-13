@@ -375,7 +375,6 @@ func _finish_cave_descent() -> void:
 	_cave_sprite.rotation = 0.0
 	_set_cave_compression(0.0)
 	play_cave_pose(&"idle")
-	GameState.show_message("A/D Move")
 	cave_landed.emit()
 
 
@@ -1036,12 +1035,13 @@ func _fire_light_bolt(direction: Vector2, soul_beam := false) -> void:
 func take_damage(amount: int, knockback: Vector2 = Vector2.ZERO) -> void:
 	if dead or invuln_timer > 0.0 or is_dashing:
 		return
+	var damage := amount * 0.5
 	_first_jump_origin_y = INF
 	if last_stand:
-		amount = mini(amount, GameState.hp - 1)
-		if amount <= 0:
+		damage = minf(damage, GameState.hp - 1.0)
+		if damage <= 0:
 			return
-	GameState.damage_player(amount)
+	GameState.damage_player(damage)
 	SoundFX.play_player_hurt()
 	shake_camera(8.5)
 	visuals.scale = Vector2(1.3, 0.72)

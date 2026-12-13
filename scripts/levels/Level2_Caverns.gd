@@ -109,6 +109,10 @@ func _process(delta: float) -> void:
 
 
 func _begin_wave(phase: BossPhase) -> void:
+	if phase == BossPhase.PHASE1:
+		$HUD.show_hint("Keep moving to dodge the meteors")
+	else:
+		$HUD.show_hint("Jump between platforms to avoid the ice")
 	_phase = phase
 	_phase_elapsed = 0
 	_next = 0
@@ -581,6 +585,7 @@ func _finish_encounter() -> void:
 
 
 func _open_sun_gate() -> void:
+	$HUD.show_hint("Enter the golden portal on the right")
 	var gate := LevelExitScene.instantiate()
 	gate.position = Vector2(_arena_left + 580, 257)
 	gate.portal_height = 102.0

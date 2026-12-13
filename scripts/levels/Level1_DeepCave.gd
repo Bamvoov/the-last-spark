@@ -7,6 +7,7 @@ const BossSpiderScene := preload("res://scenes/entities/BossSpider.tscn")
 const MOUNTAIN_TEX := preload("res://assets/sprites/props/mountain_level1.png")
 const GREYSCALE_SHADER := preload("res://shaders/greyscale.gdshader")
 
+var _first_spider: CharacterBody2D
 var _passage_gate: StaticBody2D
 var _bg_mod: CanvasModulate
 var _level_mod: CanvasModulate
@@ -113,7 +114,7 @@ func _build_level() -> void:
 	_build_mountain(Vector2(1060.0, 314.0), 2.4)
 
 	# Spiders and 2 Sun Shards along the forest floor
-	_add_spider(Vector2(450, 306), 350.0, 560.0)
+	_first_spider = _add_spider(Vector2(450, 306), 350.0, 560.0)
 	add_shard(Vector2(660, 274))
 
 	var boss_spider := BossSpiderScene.instantiate()
@@ -138,13 +139,22 @@ func _build_level() -> void:
 	player.sword_locked = not GameState.has_light_sword
 
 
-func _add_spider(pos: Vector2, min_x: float, max_x: float, from_web: bool = false) -> void:
+func _add_spider(pos: Vector2, min_x: float, max_x: float, from_web: bool = false) -> CharacterBody2D:
 	var sp := SpiderEnemyScene.instantiate()
 	sp.position = pos
 	sp.patrol_min_x = min_x
 	sp.patrol_max_x = max_x
 	sp.drop_from_web = from_web
 	add_child(sp)
+	return sp
+
+
+func _physics_process(_delta: float) -> void:
+	if not is_instance_valid(_first_spider):
+		return
+	if _first_spider.global_position.x - player.global_position.x <= 270.0:
+		$HUD.show_hint("Press Space or W to jump over the spider")
+		set_physics_process(false)
 
 
 func _build_mountain(base_center: Vector2, s: float) -> void:

@@ -23,6 +23,7 @@ func _ready() -> void:
 	_streams["shard"] = _make_chime([523.25, 659.25, 783.99, 1046.5], 0.36)
 	_streams["portal"] = _make_chime([440.0, 554.37, 659.25, 880.0], 0.45)
 	_streams["boss_roar"] = _make_sweep(140.0, 52.0, 0.42, "saw")
+	_streams["afterglow"] = _make_chime([1046.5, 1567.98, 2093.0], 2.8)
 	_streams["victory"] = _make_chime([523.25, 659.25, 783.99, 1046.5, 1318.5], 0.65)
 
 
@@ -50,6 +51,7 @@ func play_player_hurt() -> void: _play("player_hurt", -6.0)
 func play_shard() -> void: _play("shard", -6.0)
 func play_portal() -> void: _play("portal", -6.0)
 func play_boss_roar() -> void: _play("boss_roar", -5.0)
+func play_afterglow() -> void: _play("afterglow", -18.0)
 func play_victory() -> void: _play("victory", -5.0)
 
 

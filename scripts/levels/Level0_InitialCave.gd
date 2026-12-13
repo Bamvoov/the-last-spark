@@ -30,6 +30,7 @@ var _cave_music: AudioStreamPlayer
 
 func _ready() -> void:
 	super._ready()
+	player.cave_landed.connect($HUD.show_hint.bind("Hold D or → to reach the glowing shard"), CONNECT_ONE_SHOT)
 	player.set_camera_limits(-135, -1490, level_width, level_height)
 	var camera := player.get_node("Camera2D") as Camera2D
 	_update_fall_camera(camera, 0.0)

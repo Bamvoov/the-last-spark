@@ -3,6 +3,7 @@ extends CharacterBody2D
 signal entrance_finished
 signal entrance_revealed
 signal entrance_footstep(foot: Vector2, strength: float)
+signal awakening_started(center: Vector2)
 signal phase2_triggered(transform_pos: Vector2)
 
 const Pillar := preload("res://scripts/entities/AbyssalPillar.gd")
@@ -413,25 +414,29 @@ func _trigger_phase2() -> void:
 	_clear_pillar()
 	_clear_orbs()
 	$CollisionShape2D.set_deferred("disabled", true)
-	if player:
-		player.set_cutscene_locked(true)
-		player.shake_camera(6.5)
-	Sound.play(get_parent(), Sound.FRACTURE, -5, position.x)
-	GameState.show_message("Kirmada sheds his cloak. Darkness awakens within!")
-
-	var tear := create_tween()
-	tear.tween_property(sprite.material, "shader_parameter/dissolve", 1.0, 0.68)
-	tear.parallel().tween_property(self, "position:y", FLOOR_Y - 24.0, 0.68)
+	player.set_cutscene_locked(true)
+	sprite.pause()
+	awakening_started.emit(position + Vector2.UP * 78)
+	await get_tree().create_timer(0.15, false).timeout
+	Sound.play(get_parent(), Sound.INHALE, -11, position.x, 1.38)
+	GameState.show_message("Darkness awakens within Kirmada!")
+	var tear := create_tween().set_parallel()
+	tear.tween_method(_tremble, 0.0, 1.0, 1.12)
+	tear.tween_property(sprite.material, "shader_parameter/dissolve", 1.0, 0.44).set_delay(0.68)
+	tear.tween_property(self, "position:y", FLOOR_Y - 24.0, 1.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await tear.finished
-
+	Sound.play(get_parent(), Sound.STRIKE, -7, position.x, 0.78)
 	var scraps := VFXUtil.spawn_burst(get_parent(), position + Vector2.UP * 74.0 * SIZE_MULTIPLIER, Color("502361"), 40, 180.0)
 	scraps.scale_amount_max = 9.0
 
 	var spawn_at := Vector2(position.x, FLOOR_Y)
 	phase2_triggered.emit(spawn_at)
-	if player:
-		player.set_cutscene_locked(false)
 	queue_free()
+
+
+func _tremble(progress: float) -> void:
+	sprite.position.x = 5.0 * progress * sin(progress * 86.0)
+	player.shake_camera(progress * 2.6)
 
 
 func _draw() -> void:

@@ -11,6 +11,8 @@ extends CanvasLayer
 @onready var boss_bar: ProgressBar = $BossBox/BossBar
 @onready var pause_panel: PanelContainer = $PausePanel
 
+var _hint := Label.new()
+var _hint_tween: Tween
 var _msg_timer: float = 0.0
 
 
@@ -38,7 +40,39 @@ func _ready() -> void:
 		get_tree().change_scene_to_file("res://scenes/ui/MainMenu.tscn")
 	)
 
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.add_theme_font_size_override("font_size", 12)
+	_hint.add_theme_color_override("font_color", Color("fff2c7"))
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color("0b0914ed")
+	panel.border_color = Color("deb963ba")
+	panel.set_border_width_all(1)
+	panel.set_corner_radius_all(5)
+	panel.set_content_margin_all(7)
+	_hint.add_theme_stylebox_override("normal", panel)
+	add_child(_hint)
+	move_child(_hint, pause_panel.get_index())
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hint.grow_vertical = Control.GROW_DIRECTION_END
+	_hint.offset_bottom = 56
+	_hint.offset_top = 56
+	_hint.hide()
 	_refresh()
+
+
+func show_hint(text: String) -> void:
+	if _hint_tween:
+		_hint_tween.kill()
+	_hint.text = text
+	_hint.reset_size()
+	_hint.modulate.a = 0.0
+	_hint.show()
+	_hint_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+	_hint_tween.tween_property(_hint, "modulate:a", 1.0, 0.12)
+	_hint_tween.tween_interval(1.88)
+	_hint_tween.tween_property(_hint, "modulate:a", 0.0, 0.32)
+	_hint_tween.tween_callback(_hint.hide)
 
 
 func _process(delta: float) -> void:
@@ -70,7 +104,7 @@ func _refresh() -> void:
 		if is_intro
 		else ("A/D Move | W/Space Jump x2 | Shift Dash | J Slash | Q Beam | R Retry" if GameState.has_soul_beam else "A/D Move | W/Space Jump x2 | Shift Dash | J Slash | R Retry")
 	)
-	hp_label.text = "SPARK HP: %d / %d" % [GameState.hp, GameState.max_hp]
+	hp_label.text = "SPARK HP: %s / %d" % [String.num(GameState.hp, 1), GameState.max_hp]
 	energy_bar.max_value = GameState.max_energy
 	energy_bar.value = GameState.energy
 	shard_label.text = "SHARDS: %d / %d   (TOTAL: %d / 6)" % [GameState.level_shards, GameState.SHARDS_PER_LEVEL, GameState.total_shards]

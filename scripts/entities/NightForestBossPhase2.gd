@@ -172,9 +172,14 @@ func activate_phase2(spawn_pos: Vector2 = Vector2.INF) -> void:
 
 
 func _process(delta: float) -> void:
+	if state == State.CUTSCENE:
+		return
 	_hover_t += delta
 	if visible and not dead:
-		anim_sprite.position.y = -76.0 + sin(_hover_t * 2.2) * 4.5
+		if state != State.REPOSITION:
+			anim_sprite.position.y = -76.0 + 6.0 * sin(_hover_t * 1.45) + 2.5 * sin(_hover_t * 3.65)
+		var charge := maxf(_spell_charge, _meteor_charge)
+		back_light.texture_scale = 0.95 + charge * charge * 0.8
 		if _flash_timer > 0.0:
 			_flash_timer -= delta
 			anim_sprite.modulate = Color(2.1, 0.85, 2.3, anim_sprite.modulate.a)
@@ -337,14 +342,36 @@ func _start_reposition(to_sky: bool) -> void:
 func _update_reposition(delta: float) -> void:
 	_timer -= delta
 	if _reposition_step == 0:
-		anim_sprite.modulate.a = clampf(_timer / 0.36, 0.0, 1.0)
+		var windup := 1.0 - smoothstep(0.09, 0.36, _timer)
+		anim_sprite.position.y = -76.0 + 13.0 * windup - 32.0 * (1.0 - smoothstep(0.0, 0.09, _timer))
+		anim_sprite.modulate.a = smoothstep(0.0, 0.09, _timer)
 		if _timer <= 0.0:
+			var ghost := Sprite2D.new()
+			ghost.texture = anim_sprite.sprite_frames.get_frame_texture(anim_sprite.animation, anim_sprite.frame)
+			ghost.flip_h = anim_sprite.flip_h
+			ghost.scale = anim_sprite.scale
+			ghost.position = anim_sprite.global_position
+			ghost.material = _unshaded_mat
+			ghost.modulate = Color(0.63, 0.2, 1.0, 0.55)
+			get_parent().add_child(ghost)
+			var fade := ghost.create_tween()
+			fade.tween_property(ghost, "modulate:a", 0.0, 0.34)
+			fade.tween_callback(ghost.queue_free)
 			global_position = _reposition_target_pos
 			_reposition_step = 1
 			_timer = 0.38
 			_spawn_black_mist_cloud(global_position + Vector2(0.0, -45.0), 1.35 if _is_airborne else 1.2)
 	else:
-		anim_sprite.modulate.a = 1.0 - clampf(_timer / 0.38, 0.0, 1.0)
+		anim_sprite.modulate.a = 1.0 - smoothstep(0.21, 0.34, _timer)
+		anim_sprite.position.y = -76.0 - 34.0 * smoothstep(0.14, 0.38, _timer)
+		if _reposition_step == 1 and _timer <= 0.14:
+			_reposition_step = 2
+			var spark = get_tree().get_first_node_in_group("player")
+			if spark:
+				spark.shake_camera(2.4 if _is_airborne else 5.5)
+			var origin := global_position + Vector2.UP * (62 if _is_airborne else 4)
+			VFXUtil.spawn_burst(get_parent(), origin, Color("b457ff"), 25, 144).material = _unshaded_mat
+			MountainSound.play(get_parent(), MountainSound.RUSH if _is_airborne else MountainSound.STONE, -12, origin.x, 0.84)
 		if _timer <= 0.0:
 			anim_sprite.modulate.a = 1.0
 			collision_shape.set_deferred("disabled", false)
@@ -417,6 +444,7 @@ func _fire_magic_spell(player: Node2D, shot_index: int) -> void:
 	var origin := _hand_world_pos()
 	var target_pos := origin + Vector2(_dir * 180.0, 36.0)
 	if player:
+		player.shake_camera(2.0)
 		target_pos = player.global_position + Vector2(0.0, 6.0)
 	var base_dir := (target_pos - origin).normalized()
 	var enraged := hp <= max_hp / 2
@@ -513,6 +541,12 @@ func _begin_doom(player: Node2D) -> void:
 
 func _trigger_last_stand_cutscene() -> void:
 	state = State.CUTSCENE
+	anim_sprite.modulate = Color.WHITE
+	anim_sprite.position.y = -76.0
+	_ambient_mist.emitting = false
+	back_light.enabled = false
+	_mist_puffs.clear()
+	queue_redraw()
 	_spell_charge = 0.0
 	_meteor_charge = 0.0
 	anim_sprite.modulate = Color.WHITE

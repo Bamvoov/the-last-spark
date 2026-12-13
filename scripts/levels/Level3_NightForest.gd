@@ -19,6 +19,8 @@ var _boss_p2: CharacterBody2D
 var _encounter_started: bool = false
 var _wind_t: float = 0.0
 var _wind_strength := 1.0
+var _awakening_center := Vector2.ZERO
+var _awakening_time := -1.0
 var _arrival_shadow := 0.0
 var _arrival_eyes := 0.0
 var _arrival_mist := 0.0
@@ -43,6 +45,10 @@ func _process(delta: float) -> void:
 	_bg_mat.set_shader_parameter("arrival_shadow", _arrival_shadow)
 	if _bg_mat:
 		_greenery_restore = float(_bg_mat.get_shader_parameter("greenery_wave"))
+	if _awakening_time >= 0.0:
+		_awakening_time += delta
+		if _awakening_time > 2.3:
+			_awakening_time = -1.0
 	_wind_t += delta * _wind_strength
 	delta *= _wind_strength
 	_bg_mat.set_shader_parameter("mist_time", _wind_t)
@@ -136,6 +142,7 @@ func _build_level() -> void:
 	_boss_p1.entrance_footstep.connect(_scatter_leaves)
 	_boss_p1.entrance_revealed.connect(_on_entrance_revealed, CONNECT_ONE_SHOT)
 	_boss_p1.entrance_finished.connect(_on_phase1_entrance_finished, CONNECT_ONE_SHOT)
+	_boss_p1.awakening_started.connect(_awaken_darkness, CONNECT_ONE_SHOT)
 	_boss_p1.phase2_triggered.connect(_on_phase2_triggered, CONNECT_ONE_SHOT)
 	add_child(_boss_p1)
 
@@ -209,18 +216,46 @@ func _on_entrance_revealed() -> void:
 
 
 func _on_phase1_entrance_finished() -> void:
+	$HUD.show_hint("Shift to dash through Kirmada   •   J to slash")
 	if player:
 		player.set_cutscene_locked(false)
+
+
+func _awaken_darkness(center: Vector2) -> void:
+	_awakening_center = center
+	_awakening_time = 0.0
+	_wind_strength = 0.0
+	var pull := create_tween().set_parallel()
+	pull.tween_property(self, "_arrival_shadow", 1.0, 0.72)
+	for child in get_children():
+		if child is AudioStreamPlayer2D and child.playing:
+			pull.tween_property(child, "volume_db", -55.0, 0.12)
+	for leaf in _leaves:
+		var offset: Vector2 = center - leaf.pos
+		if offset.length() < 310.0:
+			pull.tween_method(_shift_leaf.bind(leaf, leaf.pos), Vector2.ZERO, offset, 1.08).set_delay(0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 func _on_phase2_triggered(transform_pos: Vector2) -> void:
 	if is_instance_valid(_boss_p2):
 		GameState.heal_player(GameState.max_hp)
 		_boss_p2.activate_phase2(transform_pos)
+		player.shake_camera(10.0)
+		var release := create_tween().set_parallel()
+		release.tween_property(self, "_arrival_shadow", 0.16, 1.05)
+		release.tween_property(self, "_wind_strength", 1.0, 1.05)
+		release.tween_callback(player.set_cutscene_locked.bind(false)).set_delay(0.68)
+		release.tween_callback($HUD.show_hint.bind("Survive Kirmada’s attacks")).set_delay(1.15)
+		for leaf in _leaves:
+			if leaf.pos.distance_to(_awakening_center) < 40:
+				var impulse := Vector2.from_angle(leaf.phase) * 175.0
+				release.tween_method(_shift_leaf.bind(leaf, leaf.pos), Vector2.ZERO, impulse, 0.52).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _on_last_stand_cutscene() -> void:
-	_arrival_shadow = 0.0
+	_wind_strength = 0.0
+	_wind_layer.hide()
+	set_process(false)
 	_arrival_mist = 0.0
 	var finale := FinaleScene.new()
 	finale.position.x = 940.0
@@ -271,7 +306,25 @@ func _setup_wind_and_leaves() -> void:
 		})
 
 
+func _draw_awakening() -> void:
+	var pull := smoothstep(0.15, 1.27, _awakening_time)
+	var blast := maxf(0.0, _awakening_time - 1.27)
+	var fade := 1.0 - smoothstep(0.0, 0.85, blast)
+	var radius := 125.0 * pull + 190.0 * smoothstep(0.0, 0.26, blast)
+	var violet := Color(0.63, 0.13, 1.0, pull * fade)
+	_wind_layer.draw_texture_rect(_arrival_glow, Rect2(_awakening_center - Vector2.ONE * radius, Vector2.ONE * radius * 2), false, violet)
+	for i in 54:
+		var axis := Vector2.from_angle(i * 2.4 + pull * 1.7)
+		var distance := (1.0 - pull) * (90 + i * 3) + blast * (175 + i * 6)
+		var point := _awakening_center + axis * distance
+		_wind_layer.draw_line(point, point + axis * 11, violet, 1.5)
+	if blast > 0.0:
+		_wind_layer.draw_arc(_awakening_center, 390 * (1.0 - exp(-blast * 4)), 0, TAU, 96, Color(0.91, 0.68, 1.0, fade), 4 * fade + 0.1)
+
+
 func _draw_wind_and_leaves() -> void:
+	if _awakening_time >= 0.0:
+		_draw_awakening()
 	if _arrival_mist > 0.0:
 		for i in 6:
 			var x := 945.0 + i * 80.0
