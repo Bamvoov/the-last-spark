@@ -28,6 +28,7 @@ const MountainSound := preload("res://scripts/levels/MountainSound.gd")
 @export var wait_for_phase1: bool = false
 @export var drop_sun_shard: bool = true
 @export var invincible_last_stand: bool = true
+@export var survival_seconds := 20.0
 @export_range(0.0, 1.0) var doom_hp_ratio: float = 0.2
 
 @onready var anim_sprite: AnimatedSprite2D = $AnimatedSprite2D
@@ -38,6 +39,7 @@ const MountainSound := preload("res://scripts/levels/MountainSound.gd")
 enum State { WAITING, SPAWNING, IDLE, WINDUP_METEOR, CAST_METEOR, WINDUP_SPELL, CAST_SPELL, REPOSITION, DOOM, CUTSCENE }
 
 var hp: int
+var _survival_elapsed := 0.0
 var state: State = State.WAITING
 var dead: bool = false
 
@@ -156,6 +158,8 @@ func activate_phase2(spawn_pos: Vector2 = Vector2.INF) -> void:
 	MountainSound.play(get_parent(), MountainSound.ALIEN_ROAR, -4.0, global_position.x, 0.84)
 
 	var player := get_tree().get_first_node_in_group("player") as Node2D
+	if invincible_last_stand and player:
+		player.last_stand = true
 	if player and player.has_method("shake_camera"):
 		player.shake_camera(7.5)
 
@@ -201,6 +205,12 @@ func _physics_process(delta: float) -> void:
 		if not wait_for_phase1 and player and player.global_position.x >= trigger_x:
 			activate_phase2()
 		return
+
+	if invincible_last_stand and player and state not in [State.SPAWNING, State.DOOM]:
+		_survival_elapsed += delta
+		if GameState.hp <= 1.0 or _survival_elapsed >= survival_seconds:
+			_begin_doom(player)
+			return
 
 	if player and state != State.REPOSITION and state != State.DOOM:
 		_dir = 1 if player.global_position.x >= global_position.x else -1
