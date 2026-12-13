@@ -1,0 +1,11 @@
+78098b89c88a74ebe8c20117b8754620
+::res://::1797129311
+erdtree-origin.png::CompressedTexture2D::4437202666836081120::1797128794::1797129317::1::::<><><>0<>0<>354b586c990c740f9fd77ad391214dba<>res://.godot/imported/erdtree-origin.png-40fcfbc6d49051dac90b7a4221a36e9d.ctex::
+level3-tree.png::CompressedTexture2D::4822860806192769458::1797109493::1797129316::1::::<><><>0<>0<>fad66799ea695df1ee9c522fd68f2032<>res://.godot/imported/level3-tree.png-f6d30aae9e3c1a82a90a53620a3e551e.ctex::
+::res://scenes/::1797129306
+NightForestBackground.tscn::PackedScene::-1::1797129306::0::1::::<><><>0<>0<><>::res://scripts/NightForestBackground.gd
+::res://scripts/::1797129306
+NightForestBackground.gd::GDScript::3934216600586745664::1797129306::0::1::::<>Node2D<><>0<>0<><>::
+VFXUtil.gd::GDScript::6247840769092816951::1797057976::0::1::::VFXUtil<>RefCounted<><>0<>0<><>::
+::res://shaders/::1797129291
+greyscale.gdshader::Shader::6298211509116314447::1797095665::0::1::::<><><>0<>0<><>::
