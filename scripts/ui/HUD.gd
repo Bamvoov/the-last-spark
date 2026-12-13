@@ -1,7 +1,6 @@
 extends CanvasLayer
 
-@onready var hp_label: Label = $MarginContainer/TopRow/LeftBox/HPLabel
-@onready var energy_bar: ProgressBar = $MarginContainer/TopRow/LeftBox/EnergyBar
+@onready var hearts: Control = $MarginContainer/TopRow/LeftBox/Hearts
 @onready var magic_bar: Control = $MarginContainer/TopRow/LeftBox/MagicBar
 @onready var shard_label: Label = $MarginContainer/TopRow/LeftBox/ShardLabel
 @onready var level_label: Label = $MarginContainer/TopRow/RightBox/LevelLabel
@@ -22,6 +21,7 @@ func _ready() -> void:
 	boss_box.visible = false
 	msg_label.modulate.a = 0.0
 
+	hearts.draw.connect(_draw_hearts)
 	GameState.stats_changed.connect(_refresh)
 	GameState.magic_changed.connect(_on_magic_changed)
 	GameState.shard_collected.connect(_on_shard_collected)
@@ -94,23 +94,37 @@ func _toggle_pause() -> void:
 func _refresh() -> void:
 	var is_intro := GameState.current_level_index == 0
 	$MarginContainer.visible = not is_intro
-	energy_bar.visible = false
 	magic_bar.visible = not is_intro and GameState.has_soul_beam
 	magic_bar.set_magic(GameState.magic_charges, GameState.magic_max_charges, GameState.magic_recharge_progress)
-	shard_label.visible = not is_intro and GameState.current_level_index != 2
 	$MarginContainer/TopRow/RightBox/ControlsHint.visible = GameState.current_level_index != 2
 	$MarginContainer/TopRow/RightBox/ControlsHint.text = (
 		"A/D Move | R Retry"
 		if is_intro
 		else ("A/D Move | W/Space Jump x2 | Shift Dash | J Slash | Q Beam | R Retry" if GameState.has_soul_beam else "A/D Move | W/Space Jump x2 | Shift Dash | J Slash | R Retry")
 	)
-	hp_label.text = "SPARK HP: %s / %d" % [String.num(GameState.hp, 1), GameState.max_hp]
-	energy_bar.max_value = GameState.max_energy
-	energy_bar.value = GameState.energy
-	shard_label.text = "SHARDS: %d / %d   (TOTAL: %d / 6)" % [GameState.level_shards, GameState.SHARDS_PER_LEVEL, GameState.total_shards]
-	if GameState.current_level_index == 3:
-		shard_label.text = "SHARDS: %d / 6" % GameState.total_shards
+	hearts.queue_redraw()
+	shard_label.text = "SHARDS: %d" % GameState.total_shards
 	level_label.text = GameState.LEVEL_NAMES[GameState.current_level_index]
+
+
+# Each pixel row spans two mirrored halves, filled from the left.
+const HEART_ROWS := [" ##  ## ", "########", "########", "########", " ###### ", "  ####  ", "   ##   "]
+
+func _draw_hearts() -> void:
+	for i in range(5):
+		var fill := clampf(GameState.hp - i, 0.0, 1.0)
+		for y in HEART_ROWS.size():
+			for x in 8:
+				if HEART_ROWS[y][x] == " ":
+					continue
+				var pos := Vector2(i * 20 + x * 2, y * 2)
+				var color := Color("493d50")
+				if x < fill * 8:
+					color = Color("ffe576") if y < 4 else Color("ffaf36")
+					if y == 1 and (x == 1 or x == 2 or x == 5):
+						color = Color("fffbe1")
+				hearts.draw_rect(Rect2(pos + Vector2(0, 2), Vector2(2, 2)), Color("170f21"))
+				hearts.draw_rect(Rect2(pos, Vector2(2, 2)), color)
 
 
 func _on_magic_changed(charges: int, max_c: int, progress: float) -> void:

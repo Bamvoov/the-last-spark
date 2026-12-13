@@ -1035,7 +1035,9 @@ func _fire_light_bolt(direction: Vector2, soul_beam := false) -> void:
 func take_damage(amount: int, knockback: Vector2 = Vector2.ZERO) -> void:
 	if dead or invuln_timer > 0.0 or is_dashing:
 		return
-	var damage := amount * 0.5
+	if amount <= 0:
+		return
+	var damage := 0.5
 	_first_jump_origin_y = INF
 	if last_stand:
 		damage = minf(damage, GameState.hp - 1.0)
