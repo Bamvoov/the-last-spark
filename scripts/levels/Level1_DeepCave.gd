@@ -179,7 +179,7 @@ func _build_mountain(base_center: Vector2, s: float) -> void:
 		Vector4(80, 136, 161, 133),  # Lower-right spider shelf
 		Vector4(94, 114, 109, 111),  # Lower diagonal step
 		Vector4(86, 106, 100, 104),  # Upper diagonal step
-		Vector4(24, 88, 86, 94),    # Mid-left spider shelf
+		Vector4(24, 88, 86, 94),    # Mid-left shelf
 		Vector4(34, 59, 54, 60),    # Left spur
 		Vector4(74, 67, 94, 64),    # Step below the upper-right shelf
 		Vector4(90, 52, 133, 45),   # Upper-right spider shelf
@@ -222,7 +222,7 @@ func _build_mountain(base_center: Vector2, s: float) -> void:
 		terrain.add_child(platform)
 
 	# Leave room for the spider's body at both ends of its shelf.
-	for idx in [3, 6, 9]:
+	for idx in [3, 9]:
 		var shelf := shelves[idx]
 		var center := Vector2((shelf.x + shelf.z) * 0.5, (shelf.y + shelf.w) * 0.5)
 		_add_spider(top_left + center * s - Vector2(0, 2),

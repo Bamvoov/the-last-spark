@@ -1,5 +1,10 @@
 extends CharacterBody2D
 
+const EyeGlow := preload("res://scripts/entities/SpiderEyeGlow.gd")
+const WALK_EYES := [Vector2(19, 8), Vector2(18, 20), Vector2(13, -5), Vector2(17, 16)]
+const JUMP_EYES := [Vector2(19, 8), Vector2(13, -5)]
+const JUMP_SPEED := 360.0
+const JUMP_GRAVITY := 1180.0
 const TEX_0 := preload("res://assets/sprites/enemies/boss_spider/frame_0.png")
 const TEX_1 := preload("res://assets/sprites/enemies/boss_spider/frame_1.png")
 const TEX_2 := preload("res://assets/sprites/enemies/boss_spider/frame_2.png")
@@ -18,6 +23,8 @@ const SunShardScene := preload("res://scenes/entities/SunShard.tscn")
 
 enum State { WAITING, DROPPING, IDLE, WINDUP_WEB, WINDUP_JUMP, JUMPING }
 
+var _eye_glow := EyeGlow.new()
+var _targeted_pounce := false
 var hp: int
 var state: State = State.WAITING
 var dead: bool = false
@@ -32,6 +39,7 @@ func _ready() -> void:
 	add_to_group("enemies")
 	hp = max_hp
 	_setup_animations()
+	anim_sprite.add_child(_eye_glow)
 	back_light.texture = VFXUtil.make_radial_texture(128, Color(1.0, 0.85, 0.35, 0.9), Color(1.0, 0.55, 0.1, 0.0))
 	global_position.y = floor_y - 340.0
 	visible = false
@@ -60,6 +68,20 @@ func _setup_animations() -> void:
 
 	anim_sprite.sprite_frames = sf
 	anim_sprite.play("walk")
+
+
+func _process(delta: float) -> void:
+	var offset: Vector2
+	match anim_sprite.animation:
+		&"jump": offset = JUMP_EYES[anim_sprite.frame]
+		&"windup": offset = WALK_EYES[2]
+		_: offset = WALK_EYES[anim_sprite.frame]
+	var cue := 0.0
+	if state == State.WINDUP_JUMP:
+		cue = 1.0 - clampf(_timer / (0.35 if _targeted_pounce else 0.25), 0.0, 1.0)
+	elif state == State.WINDUP_WEB:
+		cue = 1.0 - clampf(_timer / 0.22, 0.0, 1.0)
+	_eye_glow.update_eyes(delta, offset, anim_sprite.flip_h, cue)
 
 
 func _physics_process(delta: float) -> void:
@@ -95,10 +117,10 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 
 	if not is_on_floor():
-		velocity.y = minf(640.0, velocity.y + 1180.0 * delta)
+		velocity.y = minf(640.0, velocity.y + JUMP_GRAVITY * delta)
 
 	_timer -= delta
-	if player:
+	if player and state != State.JUMPING:
 		_dir = 1 if player.global_position.x >= global_position.x else -1
 	anim_sprite.flip_h = _dir < 0
 
@@ -110,7 +132,8 @@ func _physics_process(delta: float) -> void:
 			if _timer <= 0.0:
 				if _next_is_jump:
 					state = State.WINDUP_JUMP
-					_timer = 0.25
+					_targeted_pounce = randf() < 0.4
+					_timer = 0.35 if _targeted_pounce else 0.25
 					anim_sprite.play("windup")
 				else:
 					state = State.WINDUP_WEB
@@ -130,7 +153,11 @@ func _physics_process(delta: float) -> void:
 			if _timer <= 0.0:
 				state = State.JUMPING
 				velocity.x = _dir * 290.0
-				velocity.y = -360.0
+				velocity.y = -JUMP_SPEED
+				if _targeted_pounce and player:
+					var landing_x := clampf(player.global_position.x, arena_min_x, arena_max_x)
+					var flight_time := ceilf(1.0 + 2.0 * JUMP_SPEED / (JUMP_GRAVITY * delta)) * delta
+					velocity.x = (landing_x - global_position.x) / flight_time
 				anim_sprite.play("jump")
 				SoundFX.play_jump()
 
@@ -140,8 +167,8 @@ func _physics_process(delta: float) -> void:
 				state = State.IDLE
 				_timer = 0.55
 				if player and player.has_method("shake_camera"):
-					player.shake_camera(4.5)
-				VFXUtil.spawn_burst(get_parent(), global_position, Color(0.85, 0.85, 0.9), 10, 85.0)
+					player.shake_camera(7.0 if _targeted_pounce else 4.5)
+				VFXUtil.spawn_burst(get_parent(), global_position, Color(0.85, 0.85, 0.9), 18 if _targeted_pounce else 10, 110.0 if _targeted_pounce else 85.0)
 
 	move_and_slide()
 	global_position.x = clampf(global_position.x, arena_min_x, arena_max_x)

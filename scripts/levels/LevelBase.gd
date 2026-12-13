@@ -8,8 +8,6 @@ extends Node2D
 const PlayerScene := preload("res://scenes/player/Player.tscn")
 const SunShardScene := preload("res://scenes/entities/SunShard.tscn")
 const LevelExitScene := preload("res://scenes/entities/LevelExit.tscn")
-const HazardSpikesScene := preload("res://scenes/entities/HazardSpikes.tscn")
-const ShadowEnemyScene := preload("res://scenes/entities/ShadowEnemy.tscn")
 const HUDScene := preload("res://scenes/ui/HUD.tscn")
 
 var player: CharacterBody2D
@@ -150,25 +148,10 @@ func add_prop(tex_path: String, pos: Vector2, tint: Color = Color.WHITE, with_li
 		spr.add_child(l)
 
 
-func add_spikes(x: float, y: float, w: float) -> void:
-	var s := HazardSpikesScene.instantiate()
-	s.width = w
-	s.position = Vector2(x, y)
-	world_node.add_child(s)
-
-
 func add_shard(pos: Vector2) -> void:
 	var shard := SunShardScene.instantiate()
 	shard.position = pos
 	add_child(shard)
-
-
-func add_enemy(enemy_type: String, pos: Vector2, patrol_range: float = 90.0) -> void:
-	var e := ShadowEnemyScene.instantiate()
-	e.enemy_type = enemy_type
-	e.patrol_range = patrol_range
-	e.position = pos
-	add_child(e)
 
 
 func add_exit(pos: Vector2, requires_boss: bool = false) -> void:

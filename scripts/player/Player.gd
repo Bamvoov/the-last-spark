@@ -6,6 +6,7 @@ const SPEED := 277.5
 const ACCEL := 2100.0
 const FRICTION := 2400.0
 const JUMP_VELOCITY := -335.0
+const AIR_JUMP_VELOCITY := JUMP_VELOCITY * 0.92
 const GRAVITY := 980.0
 const MAX_FALL_SPEED := 520.0
 
@@ -31,6 +32,11 @@ const TEX_WINTER_MOVE_1 := preload("res://assets/sprites/player_winter/move_1.pn
 const TEX_WINTER_MOVE_2 := preload("res://assets/sprites/player_winter/move_2.png")
 const TEX_WINTER_JUMP := preload("res://assets/sprites/player_winter/jump.png")
 const TEX_WINTER_DASH := preload("res://assets/sprites/player_winter/dash.png")
+const TEX_BEAM_0 := preload("res://assets/sprites/player_winter/beam_0.png")
+const TEX_BEAM_1 := preload("res://assets/sprites/player_winter/beam_1.png")
+const TEX_BEAM_2 := preload("res://assets/sprites/player_winter/beam_2.png")
+const TEX_BEAM_3 := preload("res://assets/sprites/player_winter/beam_3.png")
+const TEX_BEAM_4 := preload("res://assets/sprites/player_winter/beam_4.png")
 const TEX_LIGHT_SWORD := preload("res://assets/sprites/props/light_sword.png")
 const CAVE_BLOB_ATLAS := preload("res://assets/sprites/player/cave_blob.png")
 const CAVE_CRAWL_SPEED := 69.375
@@ -78,6 +84,13 @@ var _cave_flash := 0.0
 var _cave_glow: Sprite2D
 
 var facing: int = 1
+var _first_jump_origin_y := INF
+var _dash_ghosts_emitted := 0
+var _dash_streak: Polygon2D
+var _dash_streak_core: Polygon2D
+var _dash_start_position: Vector2
+var _dash_recovery := 0.0
+
 var air_jumps_left: int = 1
 var coyote_timer: float = 0.0
 var jump_buffer_timer: float = 0.0
@@ -106,6 +119,7 @@ var _slash_flip: int = 1
 var _sword_sprite: Sprite2D
 var _sword_swing_timer: float = 0.0
 var _sword_swing_dir: int = 1
+var _beam_anim_timer: float = 0.0
 var _glow_halo: Sprite2D
 
 
@@ -174,6 +188,15 @@ func _setup_animations() -> void:
 	sf.set_animation_speed("winter_dash", 12.0)
 	sf.set_animation_loop("winter_dash", true)
 	sf.add_frame("winter_dash", TEX_WINTER_DASH)
+
+	sf.add_animation("winter_beam")
+	sf.set_animation_speed("winter_beam", 16.0)
+	sf.set_animation_loop("winter_beam", false)
+	sf.add_frame("winter_beam", TEX_BEAM_0)
+	sf.add_frame("winter_beam", TEX_BEAM_1)
+	sf.add_frame("winter_beam", TEX_BEAM_2)
+	sf.add_frame("winter_beam", TEX_BEAM_3)
+	sf.add_frame("winter_beam", TEX_BEAM_4)
 
 	sf.add_animation("blob_fall")
 	sf.set_animation_speed("blob_fall", 8.0)
@@ -539,7 +562,7 @@ func _physics_process(delta: float) -> void:
 
 	if GameState.has_soul_beam and not blob_only_mode and Input.is_action_just_pressed("soul_beam") and long_cd_timer <= 0.0:
 		var aim := Vector2(input_dir, Input.get_axis("soul_aim_up", "soul_aim_down"))
-		_fire_light_bolt(aim.normalized() if aim.length_squared() > 0.0 else Vector2(facing, 0))
+		_fire_light_bolt(aim.normalized() if aim.length_squared() > 0.0 else Vector2(facing, 0), true)
 	elif ENABLE_RANGED_SHOOT and not blob_only_mode and Input.is_action_just_pressed("attack_long") and long_cd_timer <= 0.0:
 		_do_long_attack()
 
@@ -549,11 +572,13 @@ func _physics_process(delta: float) -> void:
 		dash_timer -= delta
 		if dash_timer <= 0.0:
 			is_dashing = false
+			_dash_recovery = 0.10
 			velocity.x *= 0.55
 	else:
 		# Gravity
 		if is_on_floor():
 			coyote_timer = 0.12
+			_first_jump_origin_y = INF
 			air_jumps_left = 0 if blob_only_mode else 1
 			can_air_dash = not blob_only_mode
 		else:
@@ -578,21 +603,20 @@ func _physics_process(delta: float) -> void:
 		if not blob_only_mode and jump_buffer_timer > 0.0:
 			if coyote_timer > 0.0:
 				velocity.y = JUMP_VELOCITY
+				_first_jump_origin_y = global_position.y
 				coyote_timer = 0.0
 				jump_buffer_timer = 0.0
 				visuals.scale = Vector2(0.78, 1.28)
 				SoundFX.play_jump()
 				VFXUtil.spawn_burst(get_parent(), global_position + Vector2(0, 10), Color(1.0, 0.9, 0.5), 7, 65.0)
 			elif air_jumps_left > 0:
-				velocity.y = JUMP_VELOCITY * 0.92
+				velocity.y = _double_jump_velocity(delta)
+				_first_jump_origin_y = INF
 				air_jumps_left -= 1
 				jump_buffer_timer = 0.0
 				visuals.scale = Vector2(0.75, 1.32)
 				SoundFX.play_double_jump()
 				VFXUtil.spawn_burst(get_parent(), global_position + Vector2(0, 8), Color(1.0, 0.95, 0.75), 12, 95.0)
-
-		if Input.is_action_just_released("jump") and velocity.y < -120.0:
-			velocity.y *= 0.5
 
 	var starting_x := global_position.x
 	var recovering_on_floor := _cave_recovery_distance > 0.0 and is_on_floor()
@@ -603,6 +627,23 @@ func _physics_process(delta: float) -> void:
 		if _cave_recovery_distance == 0.0:
 			_set_cave_compression(0.0)
 	_update_visuals(delta)
+
+
+# Use the same discrete gravity steps as the physics loop to match the held-jump peak.
+func _jump_rise(speed: float, delta: float) -> float:
+	var step := GRAVITY * delta
+	var ticks := ceilf(speed / step)
+	return delta * ticks * (speed - step * (ticks - 1.0) * 0.5)
+
+
+func _double_jump_velocity(delta: float) -> float:
+	if not is_finite(_first_jump_origin_y) or velocity.y >= 0.0:
+		return AIR_JUMP_VELOCITY
+	var target_rise := _jump_rise(-JUMP_VELOCITY, delta) + _jump_rise(-AIR_JUMP_VELOCITY, delta)
+	var remaining := target_rise - (_first_jump_origin_y - global_position.y)
+	var step := GRAVITY * delta
+	var ticks := maxf(1.0, ceilf((sqrt(1.0 + 8.0 * maxf(0.0, remaining) / (step * delta)) - 1.0) * 0.5))
+	return minf(AIR_JUMP_VELOCITY, -(remaining / (ticks * delta) + step * (ticks - 1.0) * 0.5))
 
 
 func _update_timers(delta: float) -> void:
@@ -620,6 +661,8 @@ func _update_timers(delta: float) -> void:
 		knockback_timer -= delta
 	if _sword_swing_timer > 0.0:
 		_sword_swing_timer -= delta
+	if _beam_anim_timer > 0.0:
+		_beam_anim_timer -= delta
 
 
 func _update_camera_shake(delta: float) -> void:
@@ -631,6 +674,7 @@ func _update_camera_shake(delta: float) -> void:
 
 
 func _update_visuals(delta: float) -> void:
+	_dash_recovery = maxf(0.0, _dash_recovery - delta)
 	visuals.scale = visuals.scale.lerp(Vector2.ONE, 14.0 * delta)
 	if blob_only_mode:
 		_cave_flash = move_toward(_cave_flash, 0.0, 0.65 * delta)
@@ -656,7 +700,7 @@ func _update_visuals(delta: float) -> void:
 		_glow_halo.scale = Vector2(hs, hs)
 		_glow_halo.position = Vector2(0.0, _base_sprite_y)
 		_glow_halo.modulate.a = (0.26 if winter_active else 0.52) + sin(_pulse_t * 4.5) * 0.06
-	visuals.modulate.a = 0.45 if invuln_timer > 0.0 and int(_pulse_t * 24.0) % 2 == 0 else 1.0
+	visuals.modulate.a = 0.45 if not is_dashing and invuln_timer > 0.0 and int(_pulse_t * 24.0) % 2 == 0 else 1.0
 
 	if _sword_sprite:
 		var show_sword := (not blob_only_mode) and (not sword_locked) and GameState.has_light_sword and (_sword_swing_timer > 0.0)
@@ -680,16 +724,25 @@ func _update_standard_sprite(delta: float) -> void:
 	anim_sprite.visible = true
 	anim_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	anim_sprite.flip_h = facing < 0
+	var flash := clampf((dash_timer - (DASH_DURATION - 0.05)) / 0.05, 0.0, 1.0) if is_dashing else 0.0
+	anim_sprite.self_modulate = Color(1.0 + flash * 0.7, 1.0 + flash * 0.45, 1.0)
 	var winter := GameState.has_winter_form
 	var target_scale := _base_sprite_scale * (0.65 if winter else 1.0)
 	var sprite_y := _base_sprite_y - (2.5 if winter else 0.0)
-	if is_dashing:
+	anim_sprite.offset = Vector2(facing * 4.0, 0.0) if (winter and _beam_anim_timer > 0.0) else Vector2.ZERO
+	if winter and _beam_anim_timer > 0.0:
+		if anim_sprite.animation != "winter_beam":
+			anim_sprite.play("winter_beam")
+		anim_sprite.rotation = 0.0
+		anim_sprite.position = Vector2(0.0, roundf(sprite_y))
+		anim_sprite.scale = Vector2(target_scale, target_scale)
+	elif is_dashing:
 		var dash_anim := "winter_dash" if winter else "dash"
 		if anim_sprite.animation != dash_anim:
 			anim_sprite.play(dash_anim)
-		anim_sprite.rotation += 14.0 * delta
+		anim_sprite.rotation = 0.0
 		anim_sprite.position = Vector2(0.0, sprite_y)
-		anim_sprite.scale = Vector2(target_scale, target_scale)
+		anim_sprite.scale = Vector2(1.38, 0.76) * target_scale
 	elif winter and not is_on_floor():
 		if anim_sprite.animation != "winter_jump":
 			anim_sprite.play("winter_jump")
@@ -714,19 +767,75 @@ func _update_standard_sprite(delta: float) -> void:
 		anim_sprite.position = Vector2(0.0, roundf(sprite_y) if winter else sprite_y)
 		anim_sprite.scale = Vector2(target_scale, target_scale)
 
+	if _dash_recovery > 0.0:
+		var compression := sin(PI * _dash_recovery / 0.10)
+		anim_sprite.scale *= Vector2(1.0 - compression * 0.22, 1.0 + compression * 0.14)
+	_update_dash_trail()
+
+
+func _update_dash_trail() -> void:
+	if not is_instance_valid(_dash_streak):
+		return
+	var opacity := 1.0 if is_dashing else _dash_recovery / 0.10
+	_dash_streak.visible = opacity > 0.0
+	_dash_streak.modulate.a = opacity
+	if not _dash_streak.visible:
+		return
+	var front := to_local(anim_sprite.global_position)
+	var distance := clampf(global_position.x - _dash_start_position.x, -42.0, 42.0)
+	var tail := front - Vector2(distance, 0.0)
+	for streak in [_dash_streak, _dash_streak_core]:
+		var radius := 5.0 if streak == _dash_streak else 2.0
+		streak.polygon = PackedVector2Array([tail, front + Vector2(0, -radius), front + Vector2(0, radius)])
+
+	var elapsed := DASH_DURATION - dash_timer
+	if is_dashing and _dash_ghosts_emitted < 4 and elapsed >= _dash_ghosts_emitted * DASH_DURATION / 4.0:
+		var ghost := Sprite2D.new()
+		ghost.texture = anim_sprite.sprite_frames.get_frame_texture(anim_sprite.animation, anim_sprite.frame)
+		ghost.flip_h = anim_sprite.flip_h
+		ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ghost.top_level = true
+		ghost.z_index = anim_sprite.z_index - 1
+		ghost.modulate = Color(1.0, 0.69, 0.22, 0.5 - 0.06 * _dash_ghosts_emitted)
+		add_child(ghost)
+		ghost.global_transform = anim_sprite.global_transform
+		var fade := ghost.create_tween()
+		fade.tween_property(ghost, "modulate:a", 0.0, 0.16)
+		fade.tween_callback(ghost.queue_free)
+		_dash_ghosts_emitted += 1
+
 
 func _start_dash(input_dir: float) -> void:
 	if input_dir != 0.0:
 		facing = 1 if input_dir > 0.0 else -1
 	if not is_on_floor():
 		can_air_dash = false
+	_first_jump_origin_y = INF
+	_dash_ghosts_emitted = 0
+	_dash_recovery = 0.0
+	_dash_start_position = global_position
+	if not is_instance_valid(_dash_streak):
+		_dash_streak = Polygon2D.new()
+		_dash_streak.color = Color(1.0, 0.58, 0.12, 0.65)
+		_dash_streak.z_index = anim_sprite.z_index - 1
+		var streak_material := CanvasItemMaterial.new()
+		streak_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		_dash_streak.material = streak_material
+		add_child(_dash_streak)
+		_dash_streak_core = Polygon2D.new()
+		_dash_streak_core.color = Color(1.0, 0.93, 0.55, 0.9)
+		_dash_streak_core.use_parent_material = true
+		_dash_streak.add_child(_dash_streak_core)
 	is_dashing = true
 	dash_timer = DASH_DURATION
 	dash_cd_timer = DASH_COOLDOWN
 	invuln_timer = maxf(invuln_timer, DASH_DURATION + 0.04)
-	visuals.scale = Vector2(1.35, 0.72)
 	SoundFX.play_dash()
-	VFXUtil.spawn_burst(get_parent(), global_position, Color(1.0, 0.9, 0.45), 14, 130.0)
+	var sparks := VFXUtil.spawn_burst(get_parent(), global_position - Vector2(facing * 8, 0), Color(1.0, 0.74, 0.24), 12, 130.0)
+	sparks.direction = Vector2(-facing, 0)
+	sparks.spread = 24.0
+	sparks.lifetime = 0.25
+	sparks.scale_amount_max = 2.4
 
 
 func set_pull_locked(locked: bool) -> void:
@@ -793,13 +902,21 @@ func _do_long_attack() -> void:
 	_fire_light_bolt(dir)
 
 
-func _fire_light_bolt(direction: Vector2) -> void:
+func _fire_light_bolt(direction: Vector2, soul_beam := false) -> void:
 	if not GameState.use_energy(LONG_ATTACK_COST):
 		return
 	long_cd_timer = LONG_ATTACK_CD
+	if soul_beam:
+		_beam_anim_timer = 0.31
+		if direction.x != 0.0:
+			facing = 1 if direction.x > 0.0 else -1
+		shake_camera(3.6)
+		if not buried_movement:
+			velocity.x -= direction.x * 95.0
 	var bolt := LightBoltScene.instantiate()
 	bolt.velocity_dir = direction
-	bolt.global_position = global_position + direction * 14.0
+	bolt.is_soul_beam = soul_beam
+	bolt.global_position = global_position + direction * 18.0
 	get_parent().add_child(bolt)
 	SoundFX.play_bolt()
 
@@ -807,6 +924,7 @@ func _fire_light_bolt(direction: Vector2) -> void:
 func take_damage(amount: int, knockback: Vector2 = Vector2.ZERO) -> void:
 	if dead or invuln_timer > 0.0 or is_dashing:
 		return
+	_first_jump_origin_y = INF
 	GameState.damage_player(amount)
 	SoundFX.play_player_hurt()
 	shake_camera(8.5)

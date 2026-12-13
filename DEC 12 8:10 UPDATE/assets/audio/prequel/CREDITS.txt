@@ -1,4 +1,0 @@
-The opening score uses Salamander Grand Piano samples by Alexander Holm.
-Source: https://github.com/Tonejs/audio/tree/master/salamander
-License: Creative Commons Attribution 3.0 https://creativecommons.org/licenses/by/3.0/
-Samples were trimmed, transposed, arranged and mixed with original synthesized effects and reverb.

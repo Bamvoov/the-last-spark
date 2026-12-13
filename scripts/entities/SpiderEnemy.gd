@@ -1,5 +1,8 @@
 extends CharacterBody2D
 
+const EyeGlow := preload("res://scripts/entities/SpiderEyeGlow.gd")
+const WALK_EYES := [Vector2(11, 11), Vector2(12, 10), Vector2(12, 9), Vector2(11, 11)]
+const ATTACK_EYES := [Vector2(10, 16), Vector2(10, 4), Vector2(11, 11), Vector2(6, 4), Vector2(9, 17)]
 const TEX_WALK_0 := preload("res://assets/sprites/enemies/spider/walk_0.png")
 const TEX_WALK_1 := preload("res://assets/sprites/enemies/spider/walk_1.png")
 const TEX_WALK_2 := preload("res://assets/sprites/enemies/spider/walk_2.png")
@@ -22,6 +25,7 @@ const TEX_ATK_4 := preload("res://assets/sprites/enemies/spider/attack_4.png")
 @onready var anim_sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var eye_light: PointLight2D = $EyeLight
 
+var _eye_glow := EyeGlow.new()
 var hp: int
 var _dir: int = 1
 var _attacking: bool = false
@@ -42,6 +46,7 @@ func _ready() -> void:
 		patrol_min_x = global_position.x - 60.0
 		patrol_max_x = global_position.x + 60.0
 	_setup_animations()
+	anim_sprite.add_child(_eye_glow)
 	eye_light.texture = VFXUtil.make_radial_texture(64, Color(1.0, 0.18, 0.2, 0.9), Color(1.0, 0.05, 0.05, 0.0))
 	if drop_from_web:
 		_web_target_y = global_position.y
@@ -71,6 +76,18 @@ func _setup_animations() -> void:
 
 	anim_sprite.sprite_frames = sf
 	anim_sprite.play("walk")
+
+
+func _process(delta: float) -> void:
+	var offsets := ATTACK_EYES if anim_sprite.animation == &"attack" else WALK_EYES
+	var cue := 1.0 if _attacking and anim_sprite.frame <= 1 else 0.0
+	if not _attacking and _web_state == 0 and _attack_cd > 0.0 and _attack_cd < 0.16:
+		var player := get_tree().get_first_node_in_group("player") as Node2D
+		if player and absf(player.global_position.x - global_position.x) < 90.0 and absf(player.global_position.y - global_position.y) < 34.0:
+			cue = 1.0 - _attack_cd / 0.16
+	_eye_glow.update_eyes(delta, offsets[anim_sprite.frame], anim_sprite.flip_h, cue)
+	eye_light.position = to_local(_eye_glow.global_position)
+	eye_light.energy = 0.6 + 0.35 * cue
 
 
 func _physics_process(delta: float) -> void:
@@ -158,7 +175,6 @@ func _physics_process(delta: float) -> void:
 		_dir *= -1
 
 	anim_sprite.flip_h = _dir < 0
-	eye_light.position.x = _dir * 10.0
 
 	_check_player_touch(player)
 
