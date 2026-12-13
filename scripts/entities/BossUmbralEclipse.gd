@@ -24,7 +24,7 @@ const POSE_SCALE := 1.04 * SIZE_MULTIPLIER
 const ENTRANCE_TINT := Color(0.82, 0.82, 0.87)
 const CAST_RECOVERY := 0.30
 const CAST_RELEASE_POSE := 3
-const MAX_HP := 100
+const MAX_HP := 75
 const PHASE2_HP_THRESHOLD := 0
 const FLOOR_Y := 308.0
 
