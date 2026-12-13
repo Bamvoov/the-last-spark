@@ -112,7 +112,7 @@ func _begin_wave(phase: BossPhase) -> void:
 	if phase == BossPhase.PHASE1:
 		$HUD.show_hint("Keep moving to dodge the meteors")
 	else:
-		$HUD.show_hint("Jump between platforms to avoid the ice")
+		$HUD.show_hint("Jump between platforms to dodge the meteors")
 	_phase = phase
 	_phase_elapsed = 0
 	_next = 0

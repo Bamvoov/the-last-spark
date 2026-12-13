@@ -8,6 +8,7 @@ const MOUNTAIN_TEX := preload("res://assets/sprites/props/mountain_level1.png")
 const GREYSCALE_SHADER := preload("res://shaders/greyscale.gdshader")
 
 var _first_spider: CharacterBody2D
+var _climb_hint_x: float
 var _passage_gate: StaticBody2D
 var _bg_mod: CanvasModulate
 var _level_mod: CanvasModulate
@@ -150,17 +151,20 @@ func _add_spider(pos: Vector2, min_x: float, max_x: float, from_web: bool = fals
 
 
 func _physics_process(_delta: float) -> void:
-	if not is_instance_valid(_first_spider):
-		return
-	if _first_spider.global_position.x - player.global_position.x <= 270.0:
-		$HUD.show_hint("Press Space or W to jump over the spider")
+	if player.global_position.x >= _climb_hint_x:
+		$HUD.show_hint("Press Space or W again in midair to double jump")
 		set_physics_process(false)
+	elif is_instance_valid(_first_spider) and _first_spider.global_position.x - player.global_position.x <= 270.0:
+		$HUD.show_hint("Press Space or W to jump over the spider")
+		_first_spider = null
 
 
 func _build_mountain(base_center: Vector2, s: float) -> void:
 	var mw := MOUNTAIN_TEX.get_width() * s
 	var mh := MOUNTAIN_TEX.get_height() * s
 	var top_left := Vector2(base_center.x - mw * 0.5, base_center.y - mh)
+
+	_climb_hint_x = top_left.x - 120.0
 
 	var m_spr := Sprite2D.new()
 	m_spr.name = "Mountain"
